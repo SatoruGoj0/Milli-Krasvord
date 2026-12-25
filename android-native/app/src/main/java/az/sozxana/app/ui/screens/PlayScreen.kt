@@ -10,6 +10,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,16 +25,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -41,13 +45,10 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -65,8 +66,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +82,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import az.sozxana.app.domain.engine.CrosswordEngine
+import az.sozxana.app.domain.engine.Directions
 import az.sozxana.app.domain.engine.ScoringEngine
 import az.sozxana.app.domain.locale.AzLocale
 import az.sozxana.app.domain.model.GameMode
@@ -86,8 +90,10 @@ import az.sozxana.app.domain.model.HintType
 import az.sozxana.app.domain.model.KeyboardLayoutStyle
 import az.sozxana.app.ui.components.AzerbaijaniKeyboard
 import az.sozxana.app.ui.components.CrosswordBoard
+import az.sozxana.app.ui.components.GlassPanel
+import az.sozxana.app.ui.components.NeonGradientButton
+import az.sozxana.app.ui.components.NeonProgressBar
 import az.sozxana.app.ui.components.SoxzanaLogo
-import az.sozxana.app.ui.theme.NotoSerifFamily
 import az.sozxana.app.ui.theme.SoxzanaTheme
 import az.sozxana.app.viewmodel.AppViewModel
 import az.sozxana.app.viewmodel.PlayViewModel
@@ -99,6 +105,7 @@ fun PlayScreen(
     appViewModel: AppViewModel,
     puzzleId: String,
     mode: GameMode,
+    onToggleTheme: () -> Unit,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHome: () -> Unit,
@@ -112,6 +119,8 @@ fun PlayScreen(
     val playState by playViewModel.uiState.collectAsState()
 
     var showHintSheet by remember { mutableStateOf(false) }
+    var showCluesSheet by remember { mutableStateOf(false) }
+    var clueTabHorizontal by remember { mutableStateOf(true) }
 
     val resolvedPuzzle = remember(puzzleId, mode, appState.loaded, appState.allPuzzles) {
         if (mode == GameMode.DAILY) appViewModel.getDailyPuzzle()
@@ -139,164 +148,190 @@ fun PlayScreen(
     val coins = appState.snapshot.wallet.balance
 
     if (puzzle == null || gs == null || progress == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(c.bg),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Krossvord yüklənir...", color = c.textSecondary)
         }
         return
     }
 
     val activeWord = CrosswordEngine.getWordById(puzzle, gs.selectedWordId)
+    val activeWordIndex = puzzle.words.indexOfFirst { it.id == gs.selectedWordId }.let { if (it >= 0) it + 1 else 1 }
     val displayTime = if (gs.mode == GameMode.TIME_ATTACK && gs.timeLimitSeconds != null) {
         (gs.timeLimitSeconds!! - gs.elapsedSeconds).coerceAtLeast(0)
     } else gs.elapsedSeconds
     val isTimeLow = gs.mode == GameMode.TIME_ATTACK && displayTime <= 30
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.bg)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // === COMPACT 2-ROW EDITORIAL HEADER ===
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = c.surface,
-                shadowElevation = 1.dp
+            // === GLASS TOP HEADER ===
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(c.navBg)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        IconButton(onClick = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = {
                             playViewModel.persistOnPause()
                             onBack()
-                        }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri", tint = c.ink)
-                        }
-
-                        SoxzanaLogo(fontSize = 20.sp, dotSize = 6.dp)
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { playViewModel.setPaused(true) }, modifier = Modifier.size(38.dp)) {
-                                Icon(Icons.Rounded.Pause, contentDescription = "Fasilə", tint = c.ink, modifier = Modifier.size(20.dp))
-                            }
-                            IconButton(onClick = onOpenSettings, modifier = Modifier.size(38.dp)) {
-                                Icon(Icons.Rounded.Settings, contentDescription = "Parametrlər", tint = c.ink, modifier = Modifier.size(19.dp))
-                            }
-                        }
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri", tint = c.ink, modifier = Modifier.size(20.dp))
                     }
 
-                    Row(
+                    SoxzanaLogo(fontSize = 17.sp, crestSize = 28.dp)
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(onClick = onToggleTheme, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                if (c.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = "Tema",
+                                tint = c.accentCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(onClick = { playViewModel.setPaused(true) }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Pause, contentDescription = "Fasilə", tint = c.ink, modifier = Modifier.size(19.dp))
+                        }
+                        IconButton(onClick = onOpenSettings, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Settings, contentDescription = "Parametrlər", tint = c.ink, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                // 3-column Glass Stats Strip matching HTML .stats
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.surfaceMuted)
+                        .border(1.dp, c.panelBorder, RoundedCornerShape(12.dp))
+                        .padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text("Vaxt", fontSize = 9.5.sp, color = c.textSecondary)
+                        Text(
+                            text = AzLocale.formatTimer(displayTime),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isTimeLow) c.error else c.ink
+                        )
+                    }
+                    Box(modifier = Modifier.width(1.dp).height(26.dp).background(c.borderSubtle))
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text("Tapılan söz", fontSize = 9.5.sp, color = c.textSecondary)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("${progress.completedWordIds.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                            Text(" / ${puzzle.words.size}", fontSize = 11.sp, color = c.textSecondary)
+                        }
+                    }
+                    Box(modifier = Modifier.width(1.dp).height(26.dp).background(c.borderSubtle))
+                    Column(modifier = Modifier.weight(1.15f).padding(horizontal = 10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tərəqqi", fontSize = 9.5.sp, color = c.textSecondary)
+                            Text("${progress.fillPercent}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.accentCyan)
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        NeonProgressBar(progress = progress.fillPercent / 100f, height = 4.dp)
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.7.dp, color = c.navBorder)
+
+            // === ACTIVE CLUE CARD (matching HTML .activeclue) ===
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.horizontalGradient(listOf(c.activeClueStart, c.activeClueEnd)))
+                        .border(1.dp, c.activeClueBorder, RoundedCornerShape(13.dp))
+                        .clickable {
+                            activeWord?.let { clueTabHorizontal = Directions.isHorizontal(it.direction) }
+                            showCluesSheet = true
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Glowing violet number badge matching .cluenum
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .size(34.dp)
+                            .shadow(6.dp, RoundedCornerShape(9.dp), ambientColor = c.accentVioletBright, spotColor = c.accentVioletBright)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFFB08AFF), Color(0xFF7356E4)))),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = when (gs.mode) {
-                                GameMode.DAILY -> "Günün krossvordu"
-                                GameMode.TIME_ATTACK -> "Vaxtla yarış"
-                                else -> puzzle.levelNumber?.let { "Səviyyə $it" } ?: puzzle.title
-                            },
-                            fontSize = 12.5.sp,
+                            text = "$activeWordIndex",
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = c.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            color = Color.White
                         )
+                    }
 
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isTimeLow) c.errorBg else c.surfaceMuted
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Schedule,
-                                    contentDescription = null,
-                                    tint = if (isTimeLow) c.error else c.ink,
-                                    modifier = Modifier.size(13.5.dp)
+                    AnimatedContent(
+                        targetState = activeWord,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        modifier = Modifier.weight(1f),
+                        label = "clue"
+                    ) { word ->
+                        Column {
+                            if (word != null) {
+                                Text(
+                                    text = "${AzLocale.directionLabelAz(word.direction).uppercase()} · ${word.answer.length} HƏRF",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.1.sp,
+                                    color = if (c.isDark) Color(0xFFC6B2FF) else Color(0xFF6849BD)
                                 )
                                 Text(
-                                    text = AzLocale.formatTimer(displayTime),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isTimeLow) c.error else c.ink
+                                    text = word.clue,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.ink,
+                                    maxLines = 2,
+                                    lineHeight = 16.sp,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            } else {
+                                Text("Sual seçin", fontSize = 13.sp, color = c.textSecondary)
                             }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 2.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Rounded.MonetizationOn,
-                                contentDescription = null,
-                                tint = Color(0xFFD9A300),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "$coins",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = c.ink
-                            )
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LinearProgressIndicator(
-                            progress = { progress.fillPercent / 100f },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(5.5.dp)
-                                .clip(CircleShape),
-                            color = if (progress.isSolved) c.success else c.gold,
-                            trackColor = c.surfaceMuted,
-                            strokeCap = StrokeCap.Round
-                        )
-                        Text(
-                            text = "${progress.fillPercent}%",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = c.textSecondary
+                    IconButton(onClick = playViewModel::onNextClue, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "Növbəti sual",
+                            tint = c.accentCyan,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.8.dp, color = c.borderSubtle)
 
-            // === HARDWARE-ACCELERATED CROSSWORD BOARD ===
+            // === HARDWARE-ACCELERATED NEON/AURORA CANVAS BOARD ===
             CrosswordBoard(
                 puzzle = puzzle,
                 userLetters = gs.userLetters,
@@ -313,121 +348,46 @@ fun PlayScreen(
                     .fillMaxWidth()
             )
 
-            // === ACTIVE CLUE RIBBON + ACTION STRIP ===
-            HorizontalDivider(thickness = 0.8.dp, color = c.borderSubtle)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = c.surface
+            // === ACTION TOOLS STRIP (matching HTML .tools) ===
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = playViewModel::onPrevClue,
-                            shape = RoundedCornerShape(10.dp),
-                            color = c.surfaceMuted,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Əvvəlki sual", tint = c.ink)
-                            }
-                        }
-
-                        AnimatedContent(
-                            targetState = activeWord,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 10.dp),
-                            label = "clueText"
-                        ) { word ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (word != null) {
-                                    Text(
-                                        text = "${word.answer.length} hərf  •  ${AzLocale.directionLabelAz(word.direction).uppercase()}",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp,
-                                        color = c.goldDeep
-                                    )
-                                    Spacer(modifier = Modifier.height(1.dp))
-                                    Text(
-                                        text = word.clue,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.ink,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        lineHeight = 17.sp,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                } else {
-                                    Text("Xana seçin", fontSize = 13.sp, color = c.textSecondary)
-                                }
-                            }
-                        }
-
-                        Surface(
-                            onClick = playViewModel::onNextClue,
-                            shape = RoundedCornerShape(10.dp),
-                            color = c.surfaceMuted,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Növbəti sual", tint = c.ink)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Action Pills: İpucu / Yoxla / İstiqamət / Sil
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        GameActionPill(
-                            icon = Icons.Rounded.Lightbulb,
-                            label = "İpucu",
-                            bg = c.activeWord,
-                            fg = Color(0xFF0E1A2E),
-                            border = Color(0xFFE3BE00),
-                            onClick = { showHintSheet = true },
-                            modifier = Modifier.weight(1.1f)
-                        )
-                        GameActionPill(
-                            icon = Icons.Rounded.CheckCircleOutline,
-                            label = "Yoxla",
-                            bg = c.successBg,
-                            fg = c.success,
-                            border = c.success.copy(alpha = 0.5f),
-                            onClick = { playViewModel.onCheckActiveWord() },
-                            modifier = Modifier.weight(1.1f)
-                        )
-                        GameActionPill(
-                            icon = Icons.Rounded.SwapHoriz,
-                            label = "Yön",
-                            bg = c.surfaceMuted,
-                            fg = c.ink,
-                            border = c.borderSubtle,
-                            onClick = playViewModel::onToggleDirection,
-                            modifier = Modifier.weight(0.9f)
-                        )
-                        GameActionPill(
-                            icon = Icons.AutoMirrored.Rounded.Backspace,
-                            label = "Sil",
-                            bg = c.surfaceMuted,
-                            fg = c.ink,
-                            border = c.borderSubtle,
-                            onClick = playViewModel::onBackspace,
-                            modifier = Modifier.weight(0.85f)
-                        )
-                    }
+                NeonGradientButton(
+                    onClick = { playViewModel.onCheckActiveWord() },
+                    height = 40.dp,
+                    shape = RoundedCornerShape(11.dp),
+                    modifier = Modifier.weight(1.15f)
+                ) {
+                    Icon(Icons.Rounded.CheckCircleOutline, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Yoxla", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
+
+                ToolGlassPill(
+                    icon = Icons.Rounded.Lightbulb,
+                    label = "İpucu",
+                    badge = "$coins",
+                    onClick = { showHintSheet = true },
+                    modifier = Modifier.weight(1.15f)
+                )
+
+                ToolGlassPill(
+                    icon = Icons.Rounded.SwapHoriz,
+                    label = "Yön",
+                    onClick = playViewModel::onToggleDirection,
+                    modifier = Modifier.weight(0.78f)
+                )
+
+                ToolGlassPill(
+                    icon = Icons.AutoMirrored.Rounded.Backspace,
+                    label = "Sil",
+                    onClick = playViewModel::onBackspace,
+                    modifier = Modifier.weight(0.72f)
+                )
             }
 
             // === CUSTOM 32-LETTER AZERBAIJANI KEYBOARD ===
@@ -440,7 +400,7 @@ fun PlayScreen(
             )
         }
 
-        // Floating Toast Feedback
+        // Floating Toast
         AnimatedVisibility(
             visible = playState.toast != null,
             enter = fadeIn() + slideInVertically { -it },
@@ -448,26 +408,130 @@ fun PlayScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(top = 96.dp)
+                .padding(top = 104.dp)
         ) {
             playState.toast?.let { toast ->
-                val bg = when (toast.tone) {
+                val border = when (toast.tone) {
                     ToastTone.ERROR -> c.error
                     ToastTone.SUCCESS -> c.success
-                    ToastTone.INFO -> Color(0xFF0E1A2E)
+                    ToastTone.INFO -> c.accentCyan
                 }
                 Surface(
-                    shape = CircleShape,
-                    color = bg,
-                    shadowElevation = 6.dp
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (c.isDark) Color(0xFF202B4B) else Color.White,
+                    border = BorderStroke(1.2.dp, border),
+                    shadowElevation = 8.dp
                 ) {
                     Text(
                         text = toast.message,
-                        color = Color.White,
+                        color = c.ink,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                     )
+                }
+            }
+        }
+    }
+
+    // === INTERACTIVE CLUES ("SUALLAR") BOTTOM SHEET ===
+    if (showCluesSheet) {
+        val hWords = puzzle.words.filter { Directions.isHorizontal(it.direction) }
+        val vWords = puzzle.words.filter { !Directions.isHorizontal(it.direction) }
+        val shown = if (clueTabHorizontal) hWords else vWords
+        val solvedSet = progress.completedWordIds.toSet()
+
+        ModalBottomSheet(
+            onDismissRequest = { showCluesSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 24.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Suallar", fontWeight = FontWeight.Bold, fontSize = 21.sp, color = c.ink)
+                    Text("${puzzle.words.size} sual", fontSize = 12.sp, color = c.textSecondary)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(c.surfaceMuted)
+                        .border(1.dp, c.panelBorder, RoundedCornerShape(11.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(true to "↔  Üfüqi (${hWords.size})", false to "↕  Şaquli (${vWords.size})").forEach { (isH, label) ->
+                        val active = clueTabHorizontal == isH
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (active) Brush.horizontalGradient(listOf(c.activeClueStart, c.activeClueEnd))
+                                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                )
+                                .border(if (active) 1.dp else 0.dp, if (active) c.activeClueBorder else Color.Transparent, RoundedCornerShape(8.dp))
+                                .clickable { clueTabHorizontal = isH }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (active) c.ink else c.textSecondary)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LazyColumn(
+                    modifier = Modifier.height(300.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    itemsIndexed(shown) { idx, w ->
+                        val isActive = w.id == gs.selectedWordId
+                        val isDone = w.id in solvedSet
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(
+                                    if (isActive) Brush.horizontalGradient(listOf(c.activeClueStart, c.activeClueEnd))
+                                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                )
+                                .border(if (isActive) 1.dp else 0.dp, if (isActive) c.activeClueBorder else Color.Transparent, RoundedCornerShape(11.dp))
+                                .clickable {
+                                    playViewModel.onSelectClue(w.id)
+                                    showCluesSheet = false
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = String.format("%02d", idx + 1),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = if (isActive) c.accentViolet else c.textSecondary
+                            )
+                            Text(
+                                text = w.clue,
+                                fontSize = 13.sp,
+                                color = c.ink,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (isDone) "✓" else "${w.answer.length} hərf",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDone) c.success else c.textSecondary
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -486,46 +550,35 @@ fun PlayScreen(
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 26.dp)
             ) {
-                Text("İpucu seçin", fontFamily = NotoSerifFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = c.ink)
-                Text("Cari balans: $coins qızıl", fontSize = 13.sp, color = c.textSecondary)
+                Text("İpucu seçin", fontWeight = FontWeight.Bold, fontSize = 21.sp, color = c.ink)
+                Text("Cari balans: $coins qızıl", fontSize = 13.sp, color = c.coinText)
                 Spacer(modifier = Modifier.height(14.dp))
 
                 HintType.entries.forEach { type ->
                     val affordable = coins >= type.price
-                    Surface(
-                        onClick = {
-                            if (playViewModel.onUseHint(type)) {
-                                showHintSheet = false
-                            }
-                        },
+                    GlassPanel(
+                        onClick = { if (playViewModel.onUseHint(type)) showHintSheet = false },
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = c.surfaceMuted,
-                        border = BorderStroke(1.dp, c.borderSubtle)
+                            .padding(vertical = 4.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(type.labelAz, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = if (affordable) c.ink else c.textSecondary)
+                                Text(type.labelAz, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (affordable) c.ink else c.textSecondary)
                                 Text(type.descriptionAz, fontSize = 12.sp, color = c.textSecondary)
                             }
-                            Surface(
-                                shape = CircleShape,
-                                color = if (affordable) c.gold else c.borderSubtle
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (affordable) c.coinBg else c.surfaceMuted)
+                                    .border(1.dp, if (affordable) c.coinBorder else c.borderSubtle, CircleShape)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = Color(0xFF0E1A2E), modifier = Modifier.size(14.dp))
-                                    Text("${type.price}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0E1A2E))
-                                }
+                                Text("✦ ${type.price}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (affordable) c.coinText else c.textSecondary)
                             }
                         }
                     }
@@ -537,24 +590,16 @@ fun PlayScreen(
     // === EXTRA HINT DIALOG ===
     playState.extraHintDialogText?.let { text ->
         Dialog(onDismissRequest = playViewModel::dismissExtraHint) {
-            Surface(shape = RoundedCornerShape(22.dp), color = c.surface) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = Color(0xFFD9A300), modifier = Modifier.size(34.dp))
+            GlassPanel(shape = RoundedCornerShape(22.dp), borderColor = c.accentViolet) {
+                Column(modifier = Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = c.accentCyan, modifier = Modifier.size(34.dp))
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Əlavə ipucu", fontFamily = NotoSerifFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = c.ink)
+                    Text("Əlavə ipucu", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = c.ink)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text, fontSize = 14.sp, color = c.textSecondary, textAlign = TextAlign.Center)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = playViewModel::dismissExtraHint,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = c.gold, contentColor = Color(0xFF0E1A2E))
-                    ) {
-                        Text("Başa düşdüm", fontWeight = FontWeight.Bold)
+                    NeonGradientButton(onClick = playViewModel::dismissExtraHint, modifier = Modifier.fillMaxWidth()) {
+                        Text("Başa düşdüm", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
@@ -564,34 +609,23 @@ fun PlayScreen(
     // === PAUSE DIALOG ===
     if (playState.isPaused && !gs.isCompleted) {
         Dialog(onDismissRequest = { playViewModel.setPaused(false) }) {
-            Surface(shape = RoundedCornerShape(22.dp), color = c.surface) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("Fasilə", fontFamily = NotoSerifFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = c.ink)
+            GlassPanel(shape = RoundedCornerShape(22.dp), borderColor = c.accentViolet) {
+                Column(modifier = Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Fasilə", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = c.ink)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("Tərəqqiniz avtomatik saxlanılıb.", fontSize = 13.sp, color = c.textSecondary)
                     Spacer(modifier = Modifier.height(18.dp))
-                    Button(
-                        onClick = { playViewModel.setPaused(false) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = c.gold, contentColor = Color(0xFF0E1A2E))
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    NeonGradientButton(onClick = { playViewModel.setPaused(false) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Davam et", fontWeight = FontWeight.Bold)
+                        Text("Davam et", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = playViewModel::restart,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, c.panelBorder)
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp), tint = c.ink)
                         Spacer(modifier = Modifier.width(6.dp))
@@ -608,73 +642,57 @@ fun PlayScreen(
     // === TIME OUT DIALOG ===
     if (gs.isTimedOut && !gs.isCompleted) {
         Dialog(onDismissRequest = {}) {
-            Surface(shape = RoundedCornerShape(22.dp), color = c.surface) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+            GlassPanel(shape = RoundedCornerShape(22.dp), borderColor = c.error) {
+                Column(modifier = Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Rounded.Schedule, contentDescription = null, tint = c.error, modifier = Modifier.size(40.dp))
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Vaxt bitdi!", fontFamily = NotoSerifFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = c.ink)
+                    Text("Vaxt bitdi!", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = c.ink)
                     Text("Tamamlanma: ${progress.solvePercent}%", fontSize = 14.sp, color = c.textSecondary)
                     Spacer(modifier = Modifier.height(18.dp))
-                    Button(
-                        onClick = playViewModel::restart,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = c.gold, contentColor = Color(0xFF0E1A2E))
-                    ) {
-                        Text("Yenidən oyna", fontWeight = FontWeight.Bold)
+                    NeonGradientButton(onClick = playViewModel::restart, modifier = Modifier.fillMaxWidth()) {
+                        Text("Yenidən oyna", fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    TextButton(onClick = onOpenHome) {
-                        Text("Ana səhifə", color = c.textSecondary)
-                    }
+                    TextButton(onClick = onOpenHome) { Text("Ana səhifə", color = c.textSecondary) }
                 }
             }
         }
     }
 
-    // === VICTORY COMPLETION DIALOG ===
+    // === VICTORY DIALOG ===
     if (gs.isCompleted && playState.completionOutcome != null) {
         val outcome = playState.completionOutcome!!
         val stars = ScoringEngine.calculateStars(gs.hintsUsed, gs.mistakes)
         Dialog(onDismissRequest = {}) {
-            Surface(shape = RoundedCornerShape(24.dp), color = c.surface) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+            GlassPanel(shape = RoundedCornerShape(24.dp), borderColor = c.accentCyan) {
+                Column(modifier = Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (n in 1..3) {
                             Icon(
-                                imageVector = Icons.Rounded.Star,
+                                Icons.Rounded.Star,
                                 contentDescription = null,
-                                tint = if (n <= stars) Color(0xFFFFC400) else c.borderSubtle,
+                                tint = if (n <= stars) Color(0xFFFFC857) else c.borderSubtle,
                                 modifier = Modifier.size(38.dp)
                             )
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Təbriklər!", fontFamily = NotoSerifFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = c.ink)
+                    Text("Təbriklər!", fontWeight = FontWeight.Bold, fontSize = 27.sp, color = c.ink)
                     Text("Krossvordu uğurla tamamladınız!", fontSize = 13.5.sp, color = c.textSecondary)
 
                     if (outcome.isNewPersonalBest) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Surface(shape = CircleShape, color = c.successBg) {
-                            Text(
-                                "Yeni şəxsi rekord!",
-                                color = c.success,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                            )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(c.successBg)
+                                .border(1.dp, c.success.copy(alpha = 0.5f), CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text("Yeni şəxsi rekord!", color = c.success, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
-
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VictoryStatBox("Yekun xal", "${gs.score}", Modifier.weight(1f))
                         VictoryStatBox("Vaxt", AzLocale.formatTimer(gs.elapsedSeconds), Modifier.weight(1f))
@@ -687,20 +705,16 @@ fun PlayScreen(
 
                     if (outcome.coinsEarned > 0) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = c.activeWord
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(c.coinBg)
+                                .border(1.dp, c.coinBorder, RoundedCornerShape(12.dp))
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Rounded.MonetizationOn, contentDescription = null, tint = Color(0xFFD9A300), modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text("+${outcome.coinsEarned} qızıl qazandınız!", fontWeight = FontWeight.Bold, color = Color(0xFF0E1A2E), fontSize = 14.sp)
-                            }
+                            Text("✦ +${outcome.coinsEarned} qızıl qazandınız!", fontWeight = FontWeight.Bold, color = c.coinText, fontSize = 14.sp)
                         }
                     }
 
@@ -716,31 +730,25 @@ fun PlayScreen(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
+                    NeonGradientButton(
                         onClick = {
                             val list = appState.allPuzzles
                             val idx = list.indexOfFirst { it.id == puzzle.id }
                             val next = list.getOrNull(idx + 1) ?: list.firstOrNull()
                             if (next != null) onNavigateNextLevel(next.id)
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = c.gold, contentColor = Color(0xFF0E1A2E))
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Növbəti səviyyə", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Növbəti səviyyə", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 15.sp)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = playViewModel::restart,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, c.panelBorder)
                         ) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.ink)
                             Spacer(modifier = Modifier.width(4.dp))
@@ -755,10 +763,9 @@ fun PlayScreen(
                                 }
                                 context.startActivity(Intent.createChooser(intent, "Nəticəni paylaş"))
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.weight(1f).height(42.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, c.panelBorder)
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.ink)
                             Spacer(modifier = Modifier.width(4.dp))
@@ -766,9 +773,7 @@ fun PlayScreen(
                         }
                     }
 
-                    TextButton(onClick = onOpenHome) {
-                        Text("Ana səhifə", color = c.textSecondary)
-                    }
+                    TextButton(onClick = onOpenHome) { Text("Ana səhifə", color = c.textSecondary) }
                 }
             }
         }
@@ -776,30 +781,31 @@ fun PlayScreen(
 }
 
 @Composable
-private fun GameActionPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun ToolGlassPill(
+    icon: ImageVector,
     label: String,
-    bg: Color,
-    fg: Color,
-    border: Color,
+    badge: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(38.dp),
-        shape = RoundedCornerShape(11.dp),
-        color = bg,
-        border = BorderStroke(1.dp, border)
+    val c = SoxzanaTheme.colors
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (c.isDark) Color(0x66303A5B) else Color(0xFFF2F4FF))
+            .border(1.dp, if (c.isDark) Color(0x38A7B4FF) else Color(0xFFD9DEF3), RoundedCornerShape(11.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 6.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = if (c.isDark) Color(0xFFDBE3FF) else Color(0xFF414B77), modifier = Modifier.size(15.dp))
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.ink, maxLines = 1)
+        if (badge != null) {
             Spacer(modifier = Modifier.width(4.dp))
-            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+            Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.accentCyan, maxLines = 1)
         }
     }
 }
@@ -807,13 +813,14 @@ private fun GameActionPill(
 @Composable
 private fun VictoryStatBox(label: String, value: String, modifier: Modifier = Modifier) {
     val c = SoxzanaTheme.colors
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = c.surfaceMuted,
-        border = BorderStroke(1.dp, c.borderSubtle)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(c.surfaceMuted)
+            .border(1.dp, c.panelBorder, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+        Column {
             Text(label, fontSize = 11.sp, color = c.textSecondary)
             Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink)
         }

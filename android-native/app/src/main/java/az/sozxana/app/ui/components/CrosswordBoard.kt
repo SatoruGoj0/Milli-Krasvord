@@ -4,20 +4,17 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FitScreen
@@ -35,12 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -58,24 +55,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import az.sozxana.app.domain.engine.ArrowGeometry
 import az.sozxana.app.domain.engine.CrosswordEngine
 import az.sozxana.app.domain.engine.Directions
 import az.sozxana.app.domain.model.CrosswordPuzzle
 import az.sozxana.app.domain.model.GridCellKind
 import az.sozxana.app.domain.model.Position
 import az.sozxana.app.ui.theme.NotoSansFamily
-import az.sozxana.app.ui.theme.NotoSerifFamily
 import az.sozxana.app.ui.theme.SoxzanaTheme
 import kotlin.math.floor
 import kotlin.math.min
 
 /**
- * Hardware-accelerated 120Hz Jetpack Compose Canvas Scandinavian crossword board.
- * Supports:
- * - Single & double clue cells with crisp horizontal divider & wrapped Azerbaijani clues
- * - All 12 straight and bent vector arrows
- * - Active word highlight, active cell gold frame, revealed emerald pip, non-color error bar
- * - Smooth pinch-to-zoom, clamped pan, double-tap zoom toggle, and active-word auto-centering
+ * Hardware-accelerated 120Hz Jetpack Compose Canvas Scandinavian crossword board,
+ * styled in Aurora Light & Neon Glass Dark with rounded luminous tiles, glowing cyan
+ * active-cell halo, single & double clue cells, and crisp vector straight/bent arrows.
  */
 @Composable
 fun CrosswordBoard(
@@ -130,25 +124,23 @@ fun CrosswordBoard(
     ) {
         val vpW = with(density) { maxWidth.toPx() }
         val vpH = with(density) { maxHeight.toPx() }
-        val padPx = with(density) { 12.dp.toPx() }
+        val outerPadPx = with(density) { 10.dp.toPx() }
+        val framePadPx = with(density) { 7.dp.toPx() }
 
-        val availW = (vpW - padPx * 2f).coerceAtLeast(120f)
-        val availH = (vpH - padPx * 2f).coerceAtLeast(120f)
+        val availW = (vpW - (outerPadPx + framePadPx) * 2f).coerceAtLeast(120f)
+        val availH = (vpH - (outerPadPx + framePadPx) * 2f).coerceAtLeast(120f)
         val baseCellPx = floor(min(availW / puzzle.columns, availH / puzzle.rows)).coerceAtLeast(18f)
+        val gapPx = (baseCellPx * 0.085f).coerceIn(1.5f, 3.8f)
         val gridW = baseCellPx * puzzle.columns
         val gridH = baseCellPx * puzzle.rows
 
         fun clampPan(offset: Offset, z: Float): Offset {
             if (z <= 1.02f) return Offset.Zero
-            val maxX = ((gridW * z - vpW) / 2f + padPx * 2f).coerceAtLeast(0f)
-            val maxY = ((gridH * z - vpH) / 2f + padPx * 2f).coerceAtLeast(0f)
-            return Offset(
-                offset.x.coerceIn(-maxX, maxX),
-                offset.y.coerceIn(-maxY, maxY)
-            )
+            val maxX = ((gridW * z - vpW) / 2f + outerPadPx * 2.5f).coerceAtLeast(0f)
+            val maxY = ((gridH * z - vpH) / 2f + outerPadPx * 2.5f).coerceAtLeast(0f)
+            return Offset(offset.x.coerceIn(-maxX, maxX), offset.y.coerceIn(-maxY, maxY))
         }
 
-        // Auto-center active word on large grids when user switches word
         LaunchedEffect(selectedWordId) {
             if (activeWord != null && targetZoom > 1.15f) {
                 val mid = activeWord.cells[activeWord.cells.size / 2]
@@ -159,7 +151,6 @@ fun CrosswordBoard(
         }
 
         fun hitTest(tap: Offset) {
-            // Convert screen tap into un-transformed grid local coordinates
             val originX = (vpW - gridW) / 2f
             val originY = (vpH - gridH) / 2f
             val localX = (tap.x - vpW / 2f - animPan.x) / animZoom + vpW / 2f - originX
@@ -219,53 +210,88 @@ fun CrosswordBoard(
                 scale(scaleX = animZoom, scaleY = animZoom, pivot = Offset.Zero)
                 translate(left = -size.width / 2f + originX, top = -size.height / 2f + originY)
             }) {
-                // Soft editorial card drop shadow under grid
+                val frameR = with(density) { 14.dp.toPx() }
+                val tileR = (baseCellPx * 0.14f).coerceIn(3f, 7f)
+                val strokeThin = with(density) { 1.dp.toPx() }
+
+                // Ambient glow behind board container
                 drawRoundRect(
-                    color = Color(0x1F0E1A2E),
-                    topLeft = Offset(-2f, 4f),
-                    size = Size(gridW + 4f, gridH + 4f),
-                    cornerRadius = CornerRadius(10f, 10f)
+                    color = palette.boardGlow,
+                    topLeft = Offset(-framePadPx - 6f, -framePadPx - 2f),
+                    size = Size(gridW + (framePadPx + 6f) * 2f, gridH + (framePadPx + 8f) * 2f),
+                    cornerRadius = CornerRadius(frameR + 6f, frameR + 6f)
                 )
 
-                val borderStroke = with(density) { 1.dp.toPx() }
-                val outerStroke = with(density) { 2.dp.toPx() }
+                // Board gradient container
+                drawRoundRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(palette.boardBgStart, palette.boardBgEnd),
+                        center = Offset(gridW / 2f, gridH * 0.15f),
+                        radius = maxOf(gridW, gridH) * 0.85f
+                    ),
+                    topLeft = Offset(-framePadPx, -framePadPx),
+                    size = Size(gridW + framePadPx * 2f, gridH + framePadPx * 2f),
+                    cornerRadius = CornerRadius(frameR, frameR)
+                )
+                drawRoundRect(
+                    color = palette.boardBorder,
+                    topLeft = Offset(-framePadPx, -framePadPx),
+                    size = Size(gridW + framePadPx * 2f, gridH + framePadPx * 2f),
+                    cornerRadius = CornerRadius(frameR, frameR),
+                    style = Stroke(width = with(density) { 1.2.dp.toPx() })
+                )
 
-                // Draw cells
+                // Draw cells with rounded luminous tiles
+                val halfGap = gapPx / 2f
+                val innerSz = baseCellPx - gapPx
+                val corner = CornerRadius(tileR, tileR)
+
                 for (r in 0 until puzzle.rows) {
                     for (c in 0 until puzzle.columns) {
                         val cell = grid[r][c]
-                        val x = c * baseCellPx
-                        val y = r * baseCellPx
+                        val x = c * baseCellPx + halfGap
+                        val y = r * baseCellPx + halfGap
                         val tl = Offset(x, y)
-                        val sz = Size(baseCellPx, baseCellPx)
+                        val sz = Size(innerSz, innerSz)
 
                         when (cell.kind) {
                             GridCellKind.BLOCKED, GridCellKind.EMPTY -> {
-                                drawRect(color = palette.blockedCell, topLeft = tl, size = sz)
+                                drawRoundRect(color = palette.blockedCell, topLeft = tl, size = sz, cornerRadius = corner)
+                                drawLine(
+                                    color = palette.blockedSheen,
+                                    start = Offset(x + 2f, y + innerSz - 2f),
+                                    end = Offset(x + innerSz - 2f, y + 2f),
+                                    strokeWidth = strokeThin
+                                )
                             }
                             GridCellKind.CLUE, GridCellKind.DOUBLE_CLUE -> {
-                                drawRect(color = palette.clueCell, topLeft = tl, size = sz)
+                                drawRoundRect(color = palette.clueCell, topLeft = tl, size = sz, cornerRadius = corner)
                                 val isDouble = cell.clues.size >= 2
                                 cell.clues.forEachIndexed { idx, clue ->
-                                    val slotH = if (isDouble) baseCellPx / 2f else baseCellPx
+                                    val slotH = if (isDouble) innerSz / 2f else innerSz
                                     val slotY = y + idx * slotH
                                     val isClueActive = clue.wordId == selectedWordId
                                     if (isClueActive) {
-                                        drawRect(
-                                            color = palette.activeWord,
+                                        drawRoundRect(
+                                            brush = Brush.linearGradient(
+                                                colors = listOf(palette.wordStart, palette.wordEnd),
+                                                start = Offset(x, slotY),
+                                                end = Offset(x + innerSz, slotY + slotH)
+                                            ),
                                             topLeft = Offset(x, slotY),
-                                            size = Size(baseCellPx, slotH)
+                                            size = Size(innerSz, slotH),
+                                            cornerRadius = corner
                                         )
                                     }
                                     if (isDouble && idx > 0) {
                                         drawLine(
-                                            color = palette.gridBorder,
-                                            start = Offset(x, slotY),
-                                            end = Offset(x + baseCellPx, slotY),
-                                            strokeWidth = borderStroke
+                                            color = palette.gridLine,
+                                            start = Offset(x + 2f, slotY),
+                                            end = Offset(x + innerSz - 2f, slotY),
+                                            strokeWidth = strokeThin
                                         )
                                     }
-                                    val fontPx = (baseCellPx * (if (isDouble) 0.165f else 0.205f)).coerceIn(7f, 18f)
+                                    val fontPx = (innerSz * (if (isDouble) 0.175f else 0.215f)).coerceIn(6.8f, 17f)
                                     val fontSp = with(density) { fontPx.toSp() }
                                     val measured = textMeasurer.measure(
                                         text = clue.shortClue,
@@ -274,24 +300,33 @@ fun CrosswordBoard(
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = fontSp,
                                             lineHeight = fontSp * 1.06f,
-                                            color = if (isClueActive) Color(0xFF0E1A2E) else palette.clueText,
+                                            color = if (isClueActive && palette.isDark) Color.White
+                                            else if (isClueActive) Color(0xFF30206D)
+                                            else palette.clueText,
                                             textAlign = TextAlign.Center
                                         ),
                                         overflow = TextOverflow.Ellipsis,
                                         maxLines = 2,
                                         constraints = Constraints(
-                                            maxWidth = (baseCellPx - 4f).toInt().coerceAtLeast(10),
+                                            maxWidth = (innerSz - 3f).toInt().coerceAtLeast(10),
                                             maxHeight = (slotH - 2f).toInt().coerceAtLeast(8)
                                         )
                                     )
                                     drawText(
                                         textLayoutResult = measured,
                                         topLeft = Offset(
-                                            x + (baseCellPx - measured.size.width) / 2f,
+                                            x + (innerSz - measured.size.width) / 2f,
                                             slotY + (slotH - measured.size.height) / 2f
                                         )
                                     )
                                 }
+                                drawRoundRect(
+                                    color = palette.gridLine,
+                                    topLeft = tl,
+                                    size = sz,
+                                    cornerRadius = corner,
+                                    style = Stroke(width = strokeThin)
+                                )
                             }
                             GridCellKind.ANSWER -> {
                                 val isSel = selectedCell?.row == r && selectedCell.col == c
@@ -300,29 +335,55 @@ fun CrosswordBoard(
                                 val isVer = cell.key in verifiedSet
                                 val isWrong = showMistakes && cell.key in wrongSet
 
-                                val bg = when {
-                                    isSel -> palette.activeCell
-                                    inWord -> palette.activeWord
-                                    isRev -> palette.revealedBg
-                                    isWrong -> palette.errorBg
-                                    else -> palette.answerCell
+                                // Glowing cyan outer halo for selected cell
+                                if (isSel) {
+                                    drawRoundRect(
+                                        color = palette.currentRing.copy(alpha = if (palette.isDark) 0.45f else 0.50f),
+                                        topLeft = Offset(x - 3f, y - 3f),
+                                        size = Size(innerSz + 6f, innerSz + 6f),
+                                        cornerRadius = CornerRadius(tileR + 3f, tileR + 3f)
+                                    )
                                 }
-                                drawRect(color = bg, topLeft = tl, size = sz)
+
+                                val gradBrush = when {
+                                    isSel -> Brush.linearGradient(listOf(palette.currentStart, palette.currentEnd), tl, Offset(x + innerSz, y + innerSz))
+                                    inWord -> Brush.linearGradient(listOf(palette.wordStart, palette.wordEnd), tl, Offset(x + innerSz, y + innerSz))
+                                    isRev -> Brush.linearGradient(listOf(palette.revealedBg, palette.revealedBg), tl, Offset(x + innerSz, y + innerSz))
+                                    isWrong -> Brush.linearGradient(listOf(palette.errorBg, palette.errorBg), tl, Offset(x + innerSz, y + innerSz))
+                                    else -> Brush.linearGradient(listOf(palette.answerStart, palette.answerEnd), tl, Offset(x + innerSz, y + innerSz))
+                                }
+
+                                drawRoundRect(brush = gradBrush, topLeft = tl, size = sz, cornerRadius = corner)
+
+                                val tileBorderColor = when {
+                                    isSel -> palette.currentRing
+                                    inWord -> palette.wordBorder
+                                    isWrong -> palette.error
+                                    else -> palette.answerBorder
+                                }
+                                drawRoundRect(
+                                    color = tileBorderColor,
+                                    topLeft = tl,
+                                    size = sz,
+                                    cornerRadius = corner,
+                                    style = Stroke(width = if (isSel) strokeThin * 2.1f else strokeThin)
+                                )
 
                                 val letter = userLetters[cell.key]
                                 if (!letter.isNullOrEmpty()) {
                                     val txtColor = when {
                                         isWrong -> palette.error
                                         isRev -> palette.revealedText
-                                        isSel -> palette.activeCellText
-                                        inWord -> palette.activeWordText
+                                        isSel -> palette.currentText
+                                        inWord && palette.isDark -> Color.White
+                                        inWord -> Color(0xFF30206D)
                                         else -> palette.ink
                                     }
-                                    val fontPx = (baseCellPx * 0.56f).coerceIn(11f, 44f)
+                                    val fontPx = (innerSz * 0.56f).coerceIn(11f, 44f)
                                     val measured = textMeasurer.measure(
                                         text = letter,
                                         style = TextStyle(
-                                            fontFamily = NotoSerifFamily,
+                                            fontFamily = NotoSansFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = with(density) { fontPx.toSp() },
                                             color = txtColor
@@ -331,71 +392,42 @@ fun CrosswordBoard(
                                     drawText(
                                         textLayoutResult = measured,
                                         topLeft = Offset(
-                                            x + (baseCellPx - measured.size.width) / 2f,
-                                            y + (baseCellPx - measured.size.height) / 2f
+                                            x + (innerSz - measured.size.width) / 2f,
+                                            y + (innerSz - measured.size.height) / 2f
                                         )
                                     )
                                 }
 
-                                // Non-color accessibility indicators
+                                // Non-color indicators for accessibility
                                 if (isWrong) {
-                                    val bw = baseCellPx * 0.56f
+                                    val bw = innerSz * 0.54f
                                     drawRoundRect(
                                         color = palette.error,
-                                        topLeft = Offset(x + (baseCellPx - bw) / 2f, y + baseCellPx - 6f),
-                                        size = Size(bw, 3.5f),
+                                        topLeft = Offset(x + (innerSz - bw) / 2f, y + innerSz - 5.5f),
+                                        size = Size(bw, 3f),
                                         cornerRadius = CornerRadius(2f, 2f)
                                     )
                                 } else if (isRev) {
                                     drawCircle(
                                         color = palette.revealedText,
-                                        radius = (baseCellPx * 0.065f).coerceIn(2.5f, 5f),
-                                        center = Offset(x + baseCellPx - 7f, y + 7f)
+                                        radius = (innerSz * 0.068f).coerceIn(2.5f, 5f),
+                                        center = Offset(x + innerSz - 6.5f, y + 6.5f)
                                     )
                                 } else if (isVer && !isSel) {
                                     drawCircle(
-                                        color = palette.success.copy(alpha = 0.8f),
-                                        radius = (baseCellPx * 0.055f).coerceIn(2f, 4f),
-                                        center = Offset(x + baseCellPx - 7f, y + baseCellPx - 7f)
+                                        color = palette.success.copy(alpha = 0.85f),
+                                        radius = (innerSz * 0.058f).coerceIn(2f, 4f),
+                                        center = Offset(x + innerSz - 6.5f, y + innerSz - 6.5f)
                                     )
                                 }
                             }
                         }
-
-                        // Cell grid lines
-                        drawRect(
-                            color = palette.gridBorder,
-                            topLeft = tl,
-                            size = sz,
-                            style = Stroke(width = borderStroke)
-                        )
                     }
                 }
 
-                // Crisp outer frame
-                drawRect(
-                    color = palette.gridBorder,
-                    topLeft = Offset.Zero,
-                    size = Size(gridW, gridH),
-                    style = Stroke(width = outerStroke)
-                )
-
-                // Active cell inner focus ring
-                selectedCell?.let { sel ->
-                    if (sel.row in 0 until puzzle.rows && sel.col in 0 until puzzle.columns) {
-                        val inset = outerStroke * 0.9f
-                        drawRect(
-                            color = Color(0xFF0E1A2E),
-                            topLeft = Offset(sel.col * baseCellPx + inset, sel.row * baseCellPx + inset),
-                            size = Size(baseCellPx - inset * 2f, baseCellPx - inset * 2f),
-                            style = Stroke(width = outerStroke * 1.15f)
-                        )
-                    }
-                }
-
-                // Vector straight & bent arrow overlay (scaled cleanly from 100-unit cell space)
+                // Vector straight & bent arrow overlay
                 val unit = baseCellPx / 100f
-                val inactiveArrowItems = mutableListOf<Pair<az.sozxana.app.domain.engine.ArrowGeometry, Boolean>>()
+                val arrowItems = mutableListOf<Pair<ArrowGeometry, Boolean>>()
                 for (row in grid) {
                     for (cell in row) {
                         if (cell.clues.isEmpty()) continue
@@ -407,14 +439,19 @@ fun CrosswordBoard(
                                 clue.slot,
                                 isDouble
                             )
-                            inactiveArrowItems.add(geom to (clue.wordId == selectedWordId))
+                            arrowItems.add(geom to (clue.wordId == selectedWordId))
                         }
                     }
                 }
 
-                inactiveArrowItems.sortedBy { if (it.second) 1 else 0 }.forEach { (geom, isActive) ->
-                    val arrowColor = if (isActive) Color(0xFF0E1A2E) else palette.gridBorder.copy(alpha = 0.88f)
-                    val strokeW = (if (isActive) 8f else 5.8f) * unit
+                arrowItems.sortedBy { if (it.second) 1 else 0 }.forEach { (geom, isActive) ->
+                    val arrowColor = when {
+                        isActive && palette.isDark -> Color(0xFF65E8FF)
+                        isActive -> Color(0xFF087F9C)
+                        palette.isDark -> Color(0xCCB9C6E8)
+                        else -> Color(0xCC55608C)
+                    }
+                    val strokeW = (if (isActive) 8.4f else 6f) * unit
                     val path = Path().apply {
                         val first = geom.points.first()
                         moveTo(first.first * unit, first.second * unit)
@@ -425,11 +462,7 @@ fun CrosswordBoard(
                     drawPath(
                         path = path,
                         color = arrowColor,
-                        style = Stroke(
-                            width = strokeW,
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                     val head = Path().apply {
                         moveTo(geom.headTip.first * unit, geom.headTip.second * unit)
@@ -442,16 +475,16 @@ fun CrosswordBoard(
             }
         }
 
-        // Compact floating zoom controls pill (large grids or when zoomed in)
+        // Compact floating zoom controls pill
         if (isLarge || targetZoom > 1.05f) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 8.dp, end = 10.dp)
-                    .shadow(4.dp, CircleShape),
+                    .shadow(6.dp, CircleShape),
                 shape = CircleShape,
-                color = palette.surface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette.borderSubtle)
+                color = palette.surface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, palette.panelBorder)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -472,7 +505,7 @@ fun CrosswordBoard(
                         text = "${(targetZoom * 100).toInt()}%",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textSecondary,
+                        color = palette.accentCyan,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                     IconButton(

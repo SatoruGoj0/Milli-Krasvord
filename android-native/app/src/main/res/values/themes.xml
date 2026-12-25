@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Soxzana" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Soxzana" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/splash_bg</item>
     </style>
 
@@ -9,6 +9,6 @@
         <item name="postSplashScreenTheme">@style/Theme.Soxzana</item>
     </style>
 
-    <color name="splash_bg">#F8F5EE</color>
-    <color name="ic_launcher_background">#0E1A2E</color>
+    <color name="splash_bg">#080B19</color>
+    <color name="ic_launcher_background">#171A43</color>
 </resources>

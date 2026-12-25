@@ -1,21 +1,23 @@
 # PROJECT_STATUS.md — SözXana
 
 ## Cari mərhələ
-- **100% Nativ Android (Kotlin + Jetpack Compose)** v2.0.0 hazır və yığılıb (`android-native/`). WebView/Capacitor yoxdur.
+- **100% Nativ Android (Kotlin + Jetpack Compose)** `v2.1.0-neon-native` hazır, yığılıb və GitHub-a (`SatoruGoj0/Milli-Krasvord`) göndərilib.
 
 ## Tamamlanmış mərhələlər
-- Nativ Android arxitekturası (`android-native/`, Kotlin 2.1.0, Jetpack Compose BOM 2025.02.00, Material 3, Navigation Compose, `kotlinx.serialization`, Coroutines)
-- Rəsmi `Noto Serif` və `Noto Sans` variable TTF şriftləri (`res/font/` — bütün 32 Azərbaycan hərfi, `Ə ə İ i I ı Ğ ğ Ş ş Ç ç Ö ö Ü ü` tam oflayn dəstəklənir)
-- Aparat sürətləndirilmiş 120Hz `Canvas` skandinav krossvord lövhəsi (düz/əyilmiş 12 ox növü, qoşa sual xanaları, aktiv söz və xana vurğulanması, rəngdən asılı olmayan səhv göstəricisi, pinch-to-zoom, clamped pan, double-tap zoom, avtomatik aktiv söz mərkəzləmə)
-- Nativ 32-hərfli Azərbaycan klaviaturası (`W` yoxdur, sistem klaviaturası heç vaxt açılmır, Gboard üslubunda **üzən düymə önizləmə balonu**, hardware vibrasiya, sürətlənən uzunbasışla silmə)
-- Atomik lokal yaddaş (`sozxana_state_v2.json`), pulqabı (idempotent əməliyyatlar), 8 nailiyyət, gündəlik krossvord (`Asia/Baku`), Vaxtla yarış, Kateqoriyalar (cihazda nativ CSP generasiyası), Konstruktor və `B_K_` şablon axtarışı
-- Kotlin JUnit testləri (`AzLocaleTest`, `CrosswordEngineTest`, `ValidatorAndGeneratorTest`): PASS
-- Əvvəlki Next.js PWA + Capacitor layihəsi və Supabase SQL miqrasiyası (`supabase/migrations/0001_initial_schema.sql`, 27 cədvəl + RLS) kökdə saxlanılıb.
+- GitHub repozitoriyası: `https://github.com/SatoruGoj0/Milli-Krasvord` (`main` budağı)
+- **Aurora Light & Neon Glass Dark** tam dizayn yenilənməsi (bütün ekranlarda):
+  - Ambient radial glow `AuroraBackdrop`, `GlassPanel`, `NeonGradientButton`, `NeonProgressBar`
+  - Canlı `NeonOrbitalMedallion` (fırlanan neon halqalar + almaz kompas emblemi)
+  - Neon Diamond Crest loqosu və yeni Android launcher ikonları (`scripts/generate-neon-icons.ps1`)
+  - 1 toxunuşla **Neon Glass Dark ↔ Aurora Light** tema keçidi (Ana səhifə və Oyun başlığında)
+  - Yenilənmiş `CrosswordBoard` (yumru parlaq xanalar, parlayan mavi aktiv xana çərçivəsi, düz/əyilmiş 12 ox növü, qoşa sual xanaları, zoom/pan/double-tap)
+  - `Suallar` (`↔ Üfüqi` / `↕ Şaquli`) interaktiv alt vərəqi (`ModalBottomSheet`)
+  - Yenilənmiş 32-hərfli Azərbaycan klaviaturası (`W` yoxdur, üzən önizləmə balonu, hardware vibrasiya, sürətlənən uzunbasışla silmə)
+- Tam nativ Kotlin domen qatı (1,171 təsdiqlənmiş sual, 35 təsdiqlənmiş səviyyə, CSP generator, validator, atomik lokal yaddaş, pulqabı, 8 nailiyyət)
 
 ## Nəticələr və fayllar
-- Nativ Kotlin APK: `android-native\app\build\outputs\apk\debug\app-debug.apk` (`19,031,850` bayt ≈ **18.1 MB**)
-- `versionCode = 2`, `versionName = "2.0.0-native"`, `applicationId = "az.sozxana.app"`
-- `gradlew.bat testDebugUnitTest assembleDebug` (native ARM64 OpenJDK 21.0.13.1): **BUILD SUCCESSFUL in 46s**
+- Nativ Kotlin APK: `android-native\app\build\outputs\apk\debug\app-debug.apk` (`19,335,522` bayt ≈ **18.4 MB**)
+- `versionCode = 3`, `versionName = "2.1.0-neon-native"`, `applicationId = "az.sozxana.app"`
+- `gradlew.bat testDebugUnitTest assembleDebug` (native ARM64 OpenJDK 21.0.13.1): **BUILD SUCCESSFUL in 1m 39s**
 - Sual bazası: **1,171** unikal Azərbaycan sual-cavab cütü (20 kateqoriya)
 - Səviyyələr: **35** unikal təsdiqlənmiş krossvord (7×7..20×20)
-- ADB status: `List of devices attached` (telefon hazırda USB ilə görünmür — quraşdırmaq üçün telefonu qoşun və ya APK-nı birbaşa telefona köçürün)

@@ -1,7 +1,5 @@
 package az.sozxana.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import az.sozxana.app.domain.model.DifficultyId
 import az.sozxana.app.domain.model.GameMode
-import az.sozxana.app.ui.theme.NotoSerifFamily
+import az.sozxana.app.ui.components.GlassPanel
 import az.sozxana.app.ui.theme.SoxzanaTheme
 import az.sozxana.app.viewmodel.AppUiState
 import az.sozxana.app.viewmodel.AppViewModel
@@ -60,10 +57,8 @@ fun CategoriesScreen(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.bg),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -72,7 +67,7 @@ fun CategoriesScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Geri", tint = c.ink)
                 }
                 Column {
-                    Text("Kateqoriyalar", fontFamily = NotoSerifFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = c.ink)
+                    Text("Kateqoriyalar", fontWeight = FontWeight.Bold, fontSize = 24.sp, letterSpacing = (-0.7).sp, color = c.ink)
                     Text("Mövzu seçin — cihazda yeni krossvord yaradılsın", fontSize = 12.sp, color = c.textSecondary)
                 }
             }
@@ -86,8 +81,10 @@ fun CategoriesScreen(
                         onClick = { selectedDiff = diff },
                         label = { Text("${diff.labelAz} (${diff.rows}×${diff.columns})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = c.gold,
-                            selectedLabelColor = Color(0xFF0E1A2E)
+                            selectedContainerColor = c.accentVioletBright,
+                            selectedLabelColor = Color.White,
+                            containerColor = c.panelStart,
+                            labelColor = c.ink
                         )
                     )
                 }
@@ -96,23 +93,20 @@ fun CategoriesScreen(
 
         errorMsg?.let { err ->
             item {
-                Surface(shape = RoundedCornerShape(12.dp), color = c.errorBg, border = BorderStroke(1.dp, c.error)) {
+                GlassPanel(borderColor = c.error, shape = RoundedCornerShape(12.dp)) {
                     Text(err, color = c.error, fontSize = 12.5.sp, modifier = Modifier.padding(12.dp))
                 }
             }
         }
 
         items(uiState.categories.chunked(2)) { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { cat ->
                     val qCount = uiState.questions.count { it.categoryId == cat.id }
                     val busy = busyCatId == cat.id
-                    Surface(
+                    GlassPanel(
                         onClick = {
-                            if (busyCatId != null) return@Surface
+                            if (busyCatId != null) return@GlassPanel
                             errorMsg = null
                             busyCatId = cat.id
                             scope.launch {
@@ -131,29 +125,16 @@ fun CategoriesScreen(
                                 }
                             }
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(88.dp),
+                        modifier = Modifier.weight(1f).height(88.dp),
                         shape = RoundedCornerShape(16.dp),
-                        color = c.surface,
-                        border = BorderStroke(1.dp, c.borderSubtle),
-                        shadowElevation = 1.dp
+                        elevation = 4.dp
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(13.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top
-                            ) {
+                        Column(modifier = Modifier.fillMaxSize().padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                                 Text(cat.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = c.goldDeep)
+                                if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = c.accentCyan)
                             }
-                            Text(if (busy) "Yaradılır..." else "$qCount sual", fontSize = 11.sp, color = c.textSecondary)
+                            Text(if (busy) "Yaradılır..." else "$qCount sual", fontSize = 11.sp, color = c.accentCyan)
                         }
                     }
                 }

@@ -1,10 +1,10 @@
 package az.sozxana.app.ui.components
 
+import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -69,11 +70,7 @@ private fun performKeyTick(context: Context, enabled: Boolean) {
 }
 
 /**
- * Native 32-letter Azerbaijani virtual keyboard (no W, zero Android IME).
- * Features:
- * - Floating Gboard-style pressed-key preview bubble above the key
- * - Crisp hardware haptic ticks & scale press feedback
- * - Accelerating long-press backspace delete
+ * Native 32-letter Azerbaijani virtual keyboard styled in Aurora Light & Neon Glass Dark.
  */
 @Composable
 fun AzerbaijaniKeyboard(
@@ -87,17 +84,17 @@ fun AzerbaijaniKeyboard(
     val palette = SoxzanaTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val keyHeight = if (compact) 40.dp else 46.dp
-    val fontSize = if (compact) 15.sp else 16.5.sp
+    val keyHeight = if (compact) 39.dp else 45.dp
+    val fontSize = if (compact) 14.5.sp else 16.sp
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(palette.kbBg)
+            .border(width = 0.7.dp, color = palette.navBorder)
             .padding(horizontal = 4.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Row 1: 12 keys (Q Ü E R T Y U İ O P Ö Ğ)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.5.dp)
@@ -107,9 +104,8 @@ fun AzerbaijaniKeyboard(
                     letter = letter,
                     enabled = enabled,
                     fontSize = fontSize,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(keyHeight),
+                    keyHeight = keyHeight,
+                    modifier = Modifier.weight(1f),
                     onTap = {
                         performKeyTick(context, hapticsEnabled)
                         onKey(letter)
@@ -118,7 +114,6 @@ fun AzerbaijaniKeyboard(
             }
         }
 
-        // Row 2: 11 keys (A S D F G H J K L I Ə)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -130,9 +125,8 @@ fun AzerbaijaniKeyboard(
                     letter = letter,
                     enabled = enabled,
                     fontSize = fontSize,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(keyHeight),
+                    keyHeight = keyHeight,
+                    modifier = Modifier.weight(1f),
                     onTap = {
                         performKeyTick(context, hapticsEnabled)
                         onKey(letter)
@@ -141,7 +135,6 @@ fun AzerbaijaniKeyboard(
             }
         }
 
-        // Row 3: 9 keys + accelerating long-press Backspace
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,9 +146,8 @@ fun AzerbaijaniKeyboard(
                     letter = letter,
                     enabled = enabled,
                     fontSize = fontSize,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(keyHeight),
+                    keyHeight = keyHeight,
+                    modifier = Modifier.weight(1f),
                     onTap = {
                         performKeyTick(context, hapticsEnabled)
                         onKey(letter)
@@ -171,10 +163,17 @@ fun AzerbaijaniKeyboard(
                     .width(52.dp)
                     .height(keyHeight)
                     .scale(bsScale)
-                    .shadow(1.5.dp, RoundedCornerShape(8.dp), ambientColor = palette.kbKeyShadow)
+                    .shadow(2.dp, RoundedCornerShape(8.dp), ambientColor = palette.kbKeyShadow, spotColor = palette.kbKeyShadow)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (bsPressed) palette.gold else palette.kbSpecialKey)
-                    .border(0.7.dp, palette.kbKeyBorder, RoundedCornerShape(8.dp))
+                    .background(
+                        if (bsPressed) Brush.linearGradient(listOf(palette.ctaStart, palette.ctaEnd))
+                        else Brush.verticalGradient(listOf(palette.kbSpecialBg, palette.kbKeyBottom))
+                    )
+                    .border(
+                        width = 0.8.dp,
+                        color = if (bsPressed) palette.currentRing else palette.kbKeyBorder,
+                        shape = RoundedCornerShape(8.dp)
+                    )
                     .pointerInput(enabled) {
                         if (!enabled) return@pointerInput
                         detectTapGestures(
@@ -200,7 +199,7 @@ fun AzerbaijaniKeyboard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Backspace,
                     contentDescription = "Sil",
-                    tint = if (bsPressed) Color(0xFF0E1A2E) else palette.ink,
+                    tint = if (bsPressed) Color.White else palette.accentCyan,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -215,6 +214,7 @@ private fun AzKeyButton(
     letter: String,
     enabled: Boolean,
     fontSize: androidx.compose.ui.unit.TextUnit,
+    keyHeight: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onTap: () -> Unit
 ) {
@@ -224,6 +224,7 @@ private fun AzKeyButton(
 
     Box(
         modifier = modifier
+            .height(keyHeight)
             .zIndex(if (pressed) 10f else 0f)
             .pointerInput(enabled, letter) {
                 if (!enabled) return@pointerInput
@@ -238,23 +239,25 @@ private fun AzKeyButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Keycap surface
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(keyHeight)
                 .scale(scale)
                 .shadow(
-                    elevation = if (pressed) 0.dp else 1.5.dp,
+                    elevation = if (pressed) 0.dp else 2.dp,
                     shape = RoundedCornerShape(8.dp),
                     ambientColor = palette.kbKeyShadow,
                     spotColor = palette.kbKeyShadow
                 )
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (pressed) palette.gold else palette.kbKey)
+                .background(
+                    if (pressed) Brush.linearGradient(listOf(palette.currentStart, palette.currentEnd))
+                    else Brush.verticalGradient(listOf(palette.kbKeyTop, palette.kbKeyBottom))
+                )
                 .border(
-                    width = 0.7.dp,
-                    color = if (pressed) palette.goldDeep else palette.kbKeyBorder,
+                    width = if (pressed) 1.2.dp else 0.8.dp,
+                    color = if (pressed) palette.currentRing else palette.kbKeyBorder,
                     shape = RoundedCornerShape(8.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -264,20 +267,20 @@ private fun AzKeyButton(
                 fontFamily = NotoSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = fontSize,
-                color = if (pressed) Color(0xFF0E1A2E) else palette.ink
+                color = if (pressed) palette.currentText else palette.ink
             )
         }
 
-        // Native floating key preview popup above thumb
+        // Glowing floating pressed-key popup
         if (pressed) {
             Box(
                 modifier = Modifier
                     .offset { IntOffset(0, -135) }
                     .size(width = 42.dp, height = 50.dp)
-                    .shadow(8.dp, RoundedCornerShape(10.dp))
-                    .clip(RoundedCornerShape(10.dp))
+                    .shadow(10.dp, RoundedCornerShape(11.dp), ambientColor = palette.currentRing, spotColor = palette.currentRing)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(palette.surface)
-                    .border(1.5.dp, palette.gold, RoundedCornerShape(10.dp)),
+                    .border(1.5.dp, palette.currentRing, RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

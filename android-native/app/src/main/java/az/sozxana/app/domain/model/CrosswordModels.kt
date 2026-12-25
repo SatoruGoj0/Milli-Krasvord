@@ -279,7 +279,7 @@ enum class KeyboardLayoutStyle(val labelAz: String) {
 
 @Serializable
 data class UserSettings(
-    val theme: ThemePreference = ThemePreference.LIGHT,
+    val theme: ThemePreference = ThemePreference.DARK,
     val haptics: Boolean = true,
     val autoAdvance: Boolean = true,
     val autoCheck: Boolean = false,
