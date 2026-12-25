@@ -1,0 +1,68 @@
+import type { AchievementDef } from "@/types/crossword";
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  {
+    id: "first_step",
+    title: "İlk addım",
+    description: "İlk krossvordunu tamamla",
+    rewardCoins: 20,
+    icon: "footprints",
+    target: 1,
+  },
+  {
+    id: "no_hints",
+    title: "İpucusuz",
+    description: "Heç bir ipucu istifadə etmədən krossvord tamamla",
+    rewardCoins: 30,
+    icon: "eye",
+    target: 1,
+  },
+  {
+    id: "perfect_result",
+    title: "Mükəmməl nəticə",
+    description: "Heç bir səhv etmədən krossvord tamamla",
+    rewardCoins: 40,
+    icon: "shield",
+    target: 1,
+  },
+  {
+    id: "speed_mind",
+    title: "Sürətli zəka",
+    description: "Krossvordu 2 dəqiqədən tez tamamla",
+    rewardCoins: 35,
+    icon: "zap",
+    target: 1,
+  },
+  {
+    id: "ten_levels",
+    title: "Fəal həll edən",
+    description: "10 fərqli krossvord tamamla",
+    rewardCoins: 75,
+    icon: "star",
+    target: 10,
+  },
+  {
+    id: "streak_7",
+    title: "Davamlı oyunçu",
+    description: "Ardıcıl 7 gün Günün krossvordunu həll et",
+    rewardCoins: 200,
+    icon: "flame",
+    target: 7,
+  },
+  {
+    id: "word_master",
+    title: "Söz ustası",
+    description: "100 krossvord tamamla",
+    rewardCoins: 300,
+    icon: "crown",
+    target: 100,
+  },
+  {
+    id: "knowledge_treasure",
+    title: "Bilik xəzinəsi",
+    description: "Cəmi 1000 söz həll et",
+    rewardCoins: 250,
+    icon: "book",
+    target: 1000,
+  },
+];

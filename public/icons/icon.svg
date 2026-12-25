@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="108" fill="#101D32"/>
+  <rect x="64" y="64" width="384" height="384" rx="28" fill="#263348"/>
+  <!-- Top-left clue cell -->
+  <rect x="76" y="76" width="174" height="174" rx="14" fill="#D9DCE0"/>
+  <!-- Arrow pointing right into yellow active cell -->
+  <path d="M180 163 L236 163 M222 149 L238 163 L222 177" stroke="#101D32" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Arrow pointing down -->
+  <path d="M163 184 L163 236 M149 222 L163 238 L177 222" stroke="#101D32" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Top-right yellow active cell with Ə -->
+  <rect x="262" y="76" width="174" height="174" rx="14" fill="#FFD000"/>
+  <text x="349" y="168" text-anchor="middle" dominant-baseline="central" font-family="Georgia, 'Noto Serif', serif" font-weight="700" font-size="136" fill="#101D32">Ə</text>
+  <!-- Bottom-left white cell with S -->
+  <rect x="76" y="262" width="174" height="174" rx="14" fill="#FAF8F3"/>
+  <text x="163" y="352" text-anchor="middle" dominant-baseline="central" font-family="Georgia, 'Noto Serif', serif" font-weight="700" font-size="112" fill="#101D32">S</text>
+  <!-- Bottom-right soft cream cell with X -->
+  <rect x="262" y="262" width="174" height="174" rx="14" fill="#FFF0B8"/>
+  <text x="349" y="352" text-anchor="middle" dominant-baseline="central" font-family="Georgia, 'Noto Serif', serif" font-weight="700" font-size="112" fill="#101D32">X</text>
+</svg>

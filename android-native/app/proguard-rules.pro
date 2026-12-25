@@ -1,0 +1,1 @@
+# SözXana native proguard placeholder
