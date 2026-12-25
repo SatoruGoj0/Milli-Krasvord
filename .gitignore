@@ -17,3 +17,6 @@ android-native/.gradle/
 android-native/app/build/
 android-native/build/
 android-native/captures/
+*.jks
+*.keystore
+android-native/.kotlin/

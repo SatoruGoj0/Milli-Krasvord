@@ -1,0 +1,159 @@
+name: Android Native Release APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (defaults to v<versionName> from build.gradle.kts)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Prepare Gradle wrapper
+        run: |
+          sed -i 's/\r$//' android-native/gradlew
+          chmod +x android-native/gradlew
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            KEYSTORE_PATH="${{ runner.temp }}/sozxana-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "SIGN_MODE=release-keystore" >> "$GITHUB_ENV"
+            echo "Release keystore decoded successfully."
+          else
+            echo "SIGN_MODE=debug-fallback" >> "$GITHUB_ENV"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; falling back to debug signing."
+          fi
+
+      - name: Run unit tests and build release APK
+        working-directory: android-native
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare release asset and metadata
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android-native/app/build.gradle.kts | head -n1)
+          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' android-native/app/build.gradle.kts | head -n1)
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "Failed to extract versionName/versionCode from android-native/app/build.gradle.kts"
+            exit 1
+          fi
+
+          if [ -n "$INPUT_RELEASE_TAG" ]; then
+            TAG_NAME="$INPUT_RELEASE_TAG"
+          else
+            TAG_NAME="v${VERSION_NAME}"
+          fi
+
+          SRC_APK="android-native/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$SRC_APK" ]; then
+            echo "Release APK not found at $SRC_APK"
+            exit 1
+          fi
+
+          mkdir -p dist
+          APK_NAME="Soxzana-${TAG_NAME}.apk"
+          APK_PATH="dist/${APK_NAME}"
+          cp "$SRC_APK" "$APK_PATH"
+
+          APK_SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
+          APK_SIZE=$(du -h "$APK_PATH" | awk '{print $1}')
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+
+          {
+            echo "TAG_NAME=$TAG_NAME"
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "APK_NAME=$APK_NAME"
+            echo "APK_PATH=$APK_PATH"
+            echo "APK_SHA256=$APK_SHA256"
+            echo "APK_SIZE=$APK_SIZE"
+          } >> "$GITHUB_ENV"
+
+          cat > dist/release-notes.md <<EOF
+          ## SözXana Native Android ${TAG_NAME}
+
+          - **Version Name:** \`${VERSION_NAME}\`
+          - **Version Code:** \`${VERSION_CODE}\`
+          - **Commit:** \`${SHORT_SHA}\`
+          - **Signing:** \`${SIGN_MODE}\`
+          - **APK:** \`${APK_NAME}\` (${APK_SIZE})
+          - **SHA-256:** \`${APK_SHA256}\`
+
+          ### Установка на Android
+          1. Скачайте \`${APK_NAME}\` из раздела **Assets** ниже.
+          2. Откройте файл на телефоне и разрешите установку из этого источника при необходимости.
+          3. Если ранее стояла локальная debug-сборка, удалите её один раз перед установкой первой подписанной release-сборки — все последующие CI-релизы будут обновляться поверх без потери прогресса.
+          EOF
+
+          echo "Prepared $APK_PATH ($APK_SIZE, sha256=$APK_SHA256)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_PATH }}
+          retention-days: 30
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG_NAME"
+            gh release upload "$TAG_NAME" "$APK_PATH" --clobber
+            gh release edit "$TAG_NAME" \
+              --title "SözXana ${TAG_NAME}" \
+              --notes-file dist/release-notes.md \
+              --latest
+          else
+            echo "Creating new release $TAG_NAME"
+            gh release create "$TAG_NAME" "$APK_PATH" \
+              --target "$GITHUB_SHA" \
+              --title "SözXana ${TAG_NAME}" \
+              --notes-file dist/release-notes.md \
+              --latest
+          fi
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/sozxana-release.jks"
