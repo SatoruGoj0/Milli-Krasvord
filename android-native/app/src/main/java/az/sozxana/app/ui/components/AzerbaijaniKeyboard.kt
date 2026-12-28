@@ -1,10 +1,5 @@
 package az.sozxana.app.ui.components
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -51,26 +48,9 @@ import az.sozxana.app.ui.theme.SoxzanaTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private fun performKeyTick(context: Context, enabled: Boolean) {
-    if (!enabled) return
-    runCatching {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            vm.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-        } else {
-            vibrator.vibrate(VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE))
-        }
-    }
-}
-
 /**
- * Native 32-letter Azerbaijani virtual keyboard styled in Aurora Light & Neon Glass Dark.
+ * Native 32-letter Azerbaijani virtual keyboard styled in Aurora Light & Neon Glass Dark
+ * with fresh state-safe callbacks and tuned HyperOS/Android haptic feedback.
  */
 @Composable
 fun AzerbaijaniKeyboard(
@@ -83,7 +63,11 @@ fun AzerbaijaniKeyboard(
 ) {
     val palette = SoxzanaTheme.colors
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val currentHaptics by rememberUpdatedState(hapticsEnabled)
+    val currentOnKey by rememberUpdatedState(onKey)
+    val currentOnBackspace by rememberUpdatedState(onBackspace)
     val keyHeight = if (compact) 39.dp else 45.dp
     val fontSize = if (compact) 14.5.sp else 16.sp
 
@@ -107,8 +91,8 @@ fun AzerbaijaniKeyboard(
                     keyHeight = keyHeight,
                     modifier = Modifier.weight(1f),
                     onTap = {
-                        performKeyTick(context, hapticsEnabled)
-                        onKey(letter)
+                        HapticManager.keyTap(context, view, currentHaptics)
+                        currentOnKey(letter)
                     }
                 )
             }
@@ -128,8 +112,8 @@ fun AzerbaijaniKeyboard(
                     keyHeight = keyHeight,
                     modifier = Modifier.weight(1f),
                     onTap = {
-                        performKeyTick(context, hapticsEnabled)
-                        onKey(letter)
+                        HapticManager.keyTap(context, view, currentHaptics)
+                        currentOnKey(letter)
                     }
                 )
             }
@@ -149,8 +133,8 @@ fun AzerbaijaniKeyboard(
                     keyHeight = keyHeight,
                     modifier = Modifier.weight(1f),
                     onTap = {
-                        performKeyTick(context, hapticsEnabled)
-                        onKey(letter)
+                        HapticManager.keyTap(context, view, currentHaptics)
+                        currentOnKey(letter)
                     }
                 )
             }
@@ -179,12 +163,13 @@ fun AzerbaijaniKeyboard(
                         detectTapGestures(
                             onPress = {
                                 bsPressed = true
-                                performKeyTick(context, hapticsEnabled)
-                                onBackspace()
+                                HapticManager.deleteTick(context, view, currentHaptics)
+                                currentOnBackspace()
                                 val job = scope.launch {
                                     delay(360L)
                                     while (true) {
-                                        onBackspace()
+                                        HapticManager.deleteTick(context, view, currentHaptics)
+                                        currentOnBackspace()
                                         delay(68L)
                                     }
                                 }
@@ -219,6 +204,7 @@ private fun AzKeyButton(
     onTap: () -> Unit
 ) {
     val palette = SoxzanaTheme.colors
+    val latestOnTap by rememberUpdatedState(onTap)
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = "keyScale")
 
@@ -231,7 +217,7 @@ private fun AzKeyButton(
                 detectTapGestures(
                     onPress = {
                         pressed = true
-                        onTap()
+                        latestOnTap()
                         tryAwaitRelease()
                         pressed = false
                     }

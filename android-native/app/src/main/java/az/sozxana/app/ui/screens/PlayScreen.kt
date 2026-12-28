@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +93,7 @@ import az.sozxana.app.domain.model.KeyboardLayoutStyle
 import az.sozxana.app.ui.components.AzerbaijaniKeyboard
 import az.sozxana.app.ui.components.CrosswordBoard
 import az.sozxana.app.ui.components.GlassPanel
+import az.sozxana.app.ui.components.HapticManager
 import az.sozxana.app.ui.components.NeonGradientButton
 import az.sozxana.app.ui.components.NeonProgressBar
 import az.sozxana.app.ui.components.SoxzanaLogo
@@ -115,6 +117,7 @@ fun PlayScreen(
 ) {
     val c = SoxzanaTheme.colors
     val context = LocalContext.current
+    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val appState by appViewModel.uiState.collectAsState()
     val playState by playViewModel.uiState.collectAsState()
@@ -170,6 +173,13 @@ fun PlayScreen(
     }
 
     val activeWord = CrosswordEngine.getWordById(puzzle, gs.selectedWordId)
+    var prevCompletedCount by remember(puzzle.id) { mutableStateOf(progress.completedWordIds.size) }
+    LaunchedEffect(progress.completedWordIds.size) {
+        if (progress.completedWordIds.size > prevCompletedCount) {
+            HapticManager.wordSuccess(context, view, settings.haptics)
+        }
+        prevCompletedCount = progress.completedWordIds.size
+    }
     val activeWordIndex = puzzle.words.indexOfFirst { it.id == gs.selectedWordId }.let { if (it >= 0) it + 1 else 1 }
     val displayTime = if (gs.mode == GameMode.TIME_ATTACK && gs.timeLimitSeconds != null) {
         (gs.timeLimitSeconds!! - gs.elapsedSeconds).coerceAtLeast(0)
@@ -358,8 +368,14 @@ fun PlayScreen(
                 showMistakes = settings.showMistakes,
                 completedWordIds = progress.completedWordIds,
                 animationsEnabled = settings.animations,
-                onSelectAnswerCell = playViewModel::onSelectCell,
-                onSelectClue = playViewModel::onSelectClue,
+                onSelectAnswerCell = { pos ->
+                    HapticManager.cellSelect(context, view, settings.haptics)
+                    playViewModel.onSelectCell(pos)
+                },
+                onSelectClue = { wordId ->
+                    HapticManager.cellSelect(context, view, settings.haptics)
+                    playViewModel.onSelectClue(wordId)
+                },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -374,7 +390,16 @@ fun PlayScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 NeonGradientButton(
-                    onClick = { playViewModel.onCheckActiveWord() },
+                    onClick = {
+                        val wrongCount = playViewModel.onCheckActiveWord()
+                        if (wrongCount > 0) {
+                            HapticManager.errorBump(context, view, settings.haptics)
+                        } else if (CrosswordEngine.getWordById(puzzle, gs.selectedWordId)?.id in progress.completedWordIds) {
+                            HapticManager.wordSuccess(context, view, settings.haptics)
+                        } else {
+                            HapticManager.cellSelect(context, view, settings.haptics)
+                        }
+                    },
                     height = 40.dp,
                     shape = RoundedCornerShape(11.dp),
                     modifier = Modifier.weight(1.15f)

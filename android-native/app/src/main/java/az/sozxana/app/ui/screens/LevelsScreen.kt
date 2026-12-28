@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -40,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,8 +54,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,11 +65,14 @@ import az.sozxana.app.domain.model.CrosswordPuzzle
 import az.sozxana.app.domain.model.DifficultyId
 import az.sozxana.app.domain.model.GameMode
 import az.sozxana.app.ui.components.GlassPanel
+import az.sozxana.app.ui.components.HapticManager
 import az.sozxana.app.ui.components.NeonGradientButton
 import az.sozxana.app.ui.components.NeonProgressBar
 import az.sozxana.app.ui.theme.SoxzanaTheme
 import az.sozxana.app.viewmodel.AppUiState
 import kotlinx.coroutines.delay
+
+private const val MAX_VISIBLE_LEVELS = 50
 
 @Composable
 fun LevelsScreen(
@@ -73,7 +81,8 @@ fun LevelsScreen(
     onDeleteCustom: (String) -> Unit
 ) {
     val c = SoxzanaTheme.colors
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val view = LocalView.current
     var selectedDiff by remember { mutableStateOf<DifficultyId?>(null) }
     var lockedToast by remember { mutableStateOf<String?>(null) }
     val snap = uiState.snapshot
@@ -85,12 +94,29 @@ fun LevelsScreen(
         }
     }
 
-    val visibleBuiltIn = if (selectedDiff == null) uiState.builtInPuzzles
-    else uiState.builtInPuzzles.filter { it.difficulty == selectedDiff }
+    val visibleBuiltIn = remember(uiState.builtInPuzzles, selectedDiff) {
+        if (selectedDiff == null) uiState.builtInPuzzles
+        else uiState.builtInPuzzles.filter { it.difficulty == selectedDiff }
+    }
 
     val unlockedCount = uiState.unlockedBuiltInCount()
     val completedBuiltIn = uiState.builtInPuzzles.count { it.id in snap.completions }
     val frontier = uiState.currentFrontierLevel()
+
+    val highestUnlockedIdx = remember(visibleBuiltIn, snap.completions) {
+        visibleBuiltIn.indexOfLast { uiState.isPuzzleUnlocked(it) }.coerceAtLeast(0)
+    }
+    val maxUnlockedPage = highestUnlockedIdx / MAX_VISIBLE_LEVELS
+    var currentPage by remember(selectedDiff, maxUnlockedPage) { mutableIntStateOf(maxUnlockedPage) }
+
+    val pagedLevels = remember(visibleBuiltIn, currentPage) {
+        visibleBuiltIn.drop(currentPage * MAX_VISIBLE_LEVELS).take(MAX_VISIBLE_LEVELS)
+    }
+    val hasMoreAhead = ((currentPage + 1) * MAX_VISIBLE_LEVELS < visibleBuiltIn.size) ||
+        (selectedDiff != null && selectedDiff != DifficultyId.MASTER)
+
+    val firstShownNum = pagedLevels.firstOrNull()?.levelNumber
+    val lastShownNum = pagedLevels.lastOrNull()?.levelNumber
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -101,7 +127,7 @@ fun LevelsScreen(
             item {
                 Text("Səviyyələr", fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.8).sp, color = c.ink)
                 Text(
-                    text = "${uiState.builtInPuzzles.size} səviyyə • Açıq: $unlockedCount • Bitmiş: $completedBuiltIn",
+                    text = "Açıq: $unlockedCount • Bitmiş: $completedBuiltIn",
                     fontSize = 12.5.sp,
                     color = c.textSecondary
                 )
@@ -169,7 +195,7 @@ fun LevelsScreen(
                         FilterChip(
                             selected = selectedDiff == null,
                             onClick = { selectedDiff = null },
-                            label = { Text("Hamısı (${uiState.builtInPuzzles.size})", fontWeight = FontWeight.SemiBold, fontSize = 12.sp) },
+                            label = { Text("Hamısı", fontWeight = FontWeight.SemiBold, fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = c.accentVioletBright,
                                 selectedLabelColor = Color.White,
@@ -179,11 +205,10 @@ fun LevelsScreen(
                         )
                     }
                     items(DifficultyId.entries) { diff ->
-                        val count = uiState.builtInPuzzles.count { it.difficulty == diff }
                         FilterChip(
                             selected = selectedDiff == diff,
                             onClick = { selectedDiff = diff },
-                            label = { Text("${diff.labelAz} ($count)", fontWeight = FontWeight.SemiBold, fontSize = 12.sp) },
+                            label = { Text(diff.labelAz, fontWeight = FontWeight.SemiBold, fontSize = 12.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = c.accentVioletBright,
                                 selectedLabelColor = Color.White,
@@ -195,7 +220,56 @@ fun LevelsScreen(
                 }
             }
 
-            items(visibleBuiltIn.chunked(2)) { pair ->
+            if (maxUnlockedPage > 0) {
+                item {
+                    GlassPanel(
+                        shape = RoundedCornerShape(13.dp),
+                        elevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val canPrev = currentPage > 0
+                            val canNext = currentPage < maxUnlockedPage
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable(enabled = canPrev) { currentPage-- }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                                    .alpha(if (canPrev) 1f else 0.35f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Əvvəlki", tint = c.accentCyan, modifier = Modifier.size(18.dp))
+                                Text("Əvvəlki", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                            }
+                            Text(
+                                text = if (firstShownNum != null && lastShownNum != null) "Səviyyə $firstShownNum–$lastShownNum" else "Bölmə ${currentPage + 1}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.accentCyan
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable(enabled = canNext) { currentPage++ }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                                    .alpha(if (canNext) 1f else 0.35f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Növbəti", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Növbəti", tint = c.accentCyan, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            items(pagedLevels.chunked(2)) { pair ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { puzzle ->
                         val isUnlocked = uiState.isPuzzleUnlocked(puzzle)
@@ -207,11 +281,10 @@ fun LevelsScreen(
                             isFrontier = isFrontier,
                             onClick = {
                                 if (isUnlocked) {
+                                    HapticManager.cellSelect(context, view, snap.settings.haptics)
                                     onPlay(puzzle.id, GameMode.CLASSIC)
                                 } else {
-                                    if (snap.settings.haptics) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
+                                    HapticManager.errorBump(context, view, snap.settings.haptics)
                                     val prevNum = (puzzle.levelNumber ?: 2) - 1
                                     lockedToast = "Bu səviyyəni açmaq üçün əvvəlcə Səviyyə $prevNum tamamlayın"
                                 }
@@ -220,6 +293,59 @@ fun LevelsScreen(
                         )
                     }
                     if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+
+            if (hasMoreAhead) {
+                item {
+                    GlassPanel(
+                        shape = RoundedCornerShape(18.dp),
+                        borderColor = c.activeClueBorder,
+                        elevation = 3.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Brush.horizontalGradient(listOf(c.activeClueStart, c.activeClueEnd)))
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = c.accentCyan, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Davamı var...",
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.ink
+                                )
+                            }
+                            Text(
+                                text = "Səviyyələri tamamladıqca yeni mərhələlər avtomatik açılacaq",
+                                fontSize = 12.sp,
+                                color = c.textSecondary
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
+                                repeat(3) { idx ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(if (idx == 1) c.accentCyan else c.accentViolet.copy(alpha = 0.65f))
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

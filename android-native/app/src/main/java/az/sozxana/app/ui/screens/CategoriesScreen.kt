@@ -102,7 +102,6 @@ fun CategoriesScreen(
         items(uiState.categories.chunked(2)) { pair ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { cat ->
-                    val qCount = uiState.questions.count { it.categoryId == cat.id }
                     val busy = busyCatId == cat.id
                     GlassPanel(
                         onClick = {
@@ -134,7 +133,7 @@ fun CategoriesScreen(
                                 Text(cat.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = c.accentCyan)
                             }
-                            Text(if (busy) "Yaradılır..." else "$qCount sual", fontSize = 11.sp, color = c.accentCyan)
+                            Text(if (busy) "Yaradılır..." else "Yeni krossvord", fontSize = 11.sp, color = c.accentCyan)
                         }
                     }
                 }

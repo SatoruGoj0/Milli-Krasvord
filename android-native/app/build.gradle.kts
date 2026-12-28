@@ -13,8 +13,8 @@ android {
         applicationId = "az.sozxana.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.2.0-neon-native"
+        versionCode = 5
+        versionName = "2.3.0-neon-native"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -1,27 +1,18 @@
 # PROJECT_STATUS.md — SözXana
 
 ## Cari mərhələ
-- **100% Nativ Android (Kotlin + Jetpack Compose)** `v2.2.0-neon-native` (`versionCode = 4`) — 200 unikal səviyyə, ardıcıl kilidləmə, hamar animasiyalar və böyüdülmüş oxunaqlı açar sözlər hazırdır.
+- **100% Nativ Android (Kotlin + Jetpack Compose)** `v2.3.0-neon-native` (`versionCode = 5`) — yeni peşəkar **SX 2×2 Krossvord Monoqram** loqosu, gücləndirilmiş HyperOS/Android vibrasiya mühərriki və təmizlənmiş UX.
 
-## Tamamlanmış mərhələlər
-- GitHub repozitoriyası: `https://github.com/SatoruGoj0/Milli-Krasvord` (`main` budağı)
-- **GitHub Actions CI/CD** (`.github/workflows/android-release.yml`): unit testlər + imzalanmış Release APK + avtomatik GitHub Release dərc etmə
-- **200 unikal təsdiqlənmiş səviyyə** (`lvl_001`..`lvl_200`):
-  - **1,923** unikal təsdiqlənmiş Azərbaycan sual-cavab cütü (20 kateqoriya, `W` yoxdur)
-  - 21 fərqli skanvord şablonu (7×7..20×20)
-  - Ardıcıl səviyyələrdə **0 təkrarlanan söz**, bütün 200 səviyyə üzrə maksimum cütlük kəsişməsi: **3**, **0 xəbərdarlıq**
-  - Səviyyə bölgüsü: Başlanğıc (40), Asan (45), Orta (45), Çətin (30), Ekspert (22), Usta (18)
-- **Ardıcıl səviyyə açılması (`LevelProgression`)**:
-  - Yalnız Səviyyə 1 açıq başlayır; Səviyyə `N` yalnız Səviyyə `N - 1` tamamlandıqdan sonra açılır
-  - Gündəlik (`daily_YYYY-MM-DD`) və konstruktor krossvordları kampaniya kilidini pozmur
-  - `LevelsScreen`-də kilidli kartlar, cari səviyyə qısa keçid kartı və kilid xəbərdarlığı
-- **Hamar animasiyalar və oxunaqlı açar sözlər (`CrosswordBoard`)**:
-  - Spring əsaslı xanalararası kursor sürüşməsi və söz vurğusu keçidi
-  - Hərf yazarkən pop-in, silərkən fade-out və söz tamamlandıqda dalğa effekti
-  - Sabit piksel limitləri qaldırılıb, yüksək kontrastlı auto-fit açar söz mətni
-- **Aurora Light & Neon Glass Dark** tam dizayn yenilənməsi (bütün ekranlarda + 1 toxunuşla tema keçidi)
+## Tamamlanmış mərhələlər (`v2.3.0`)
+- **Yeni peşəkar loqo və launcher ikonları**: 2×2 krossvord kafel monoqramı (`S` + `X`) — [SoxzanaLogo.kt](android-native/app/src/main/java/az/sozxana/app/ui/components/SoxzanaLogo.kt) + ikili serif/sans wordmark (`Söz` + `Xana`) + şəffaf adaptive foreground PNG ikonları (`scripts/generate-neon-icons.ps1`).
+- **Etibarlı vibrasiya mühərriki (`HapticManager`)**: Android 8–15 və Xiaomi/POCO HyperOS/MIUI üçün `VibrationAttributes.USAGE_MEDIA` (API 33+) və `AudioAttributes.USAGE_GAME` (API 26–32), `rememberUpdatedState` ilə `AzerbaijaniKeyboard`, `PlayScreen`, `LevelsScreen` və `SettingsScreen`-ə qoşuldu.
+- **Gizlilik və təmiz interfeys**:
+  - Ümumi səviyyə sayı bütün ekranlardan gizlədildi.
+  - `LevelsScreen` maksimum **50** səviyyə göstərir və aşağıda **"Davamı var..."** bölməsi ilə davamlı olduğunu bildirir.
+  - `ProfileScreen`-dən **Qızıl tarixçəsi** silindi.
+  - `ConstructorScreen`-dən **Sual bazası** tabı, sual axtarışı və qaralama cavab siyahısı silindi; `CategoriesScreen`-dən sual sayı gizlədildi.
+  - Əsas ekrandan **Skandinav** sözü yığışdırıldı (`AZƏRBAYCAN KROSSVORDU`).
 
-## Versiya və yığım
-- `versionCode = 4`, `versionName = "2.2.0-neon-native"`, `applicationId = "az.sozxana.app"`
-- Sual bazası: **1,923** unikal sual (20 kateqoriya)
-- Səviyyələr: **200** unikal təsdiqlənmiş krossvord (7×7..20×20)
+## Versiya
+- `versionCode = 5`, `versionName = "2.3.0-neon-native"`, `applicationId = "az.sozxana.app"`
+- GitHub Actions CI/CD (`.github/workflows/android-release.yml`) -> imzalanmış Release APK avtomatik GitHub Releases-ə dərc olunur.

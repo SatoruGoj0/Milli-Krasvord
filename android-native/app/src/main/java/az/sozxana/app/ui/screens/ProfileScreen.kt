@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import az.sozxana.app.data.AchievementsCatalog
@@ -142,23 +140,6 @@ fun ProfileScreen(
                         Text("${snap.achievements.size} / ${AchievementsCatalog.ALL.size} açılıb", fontSize = 12.sp, color = c.textSecondary)
                     }
                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.accentCyan)
-                }
-            }
-        }
-
-        item {
-            Text("QIZIL TARİXÇƏSİ", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
-        }
-
-        items(snap.wallet.transactions.take(15)) { tx ->
-            GlassPanel(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp), elevation = 2.dp) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(tx.reason, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(tx.timestampIso.take(16).replace("T", " "), fontSize = 10.5.sp, color = c.textSecondary)
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(if (tx.amount >= 0) "+${tx.amount}" else "${tx.amount}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (tx.amount >= 0) c.success else c.error)
                 }
             }
         }

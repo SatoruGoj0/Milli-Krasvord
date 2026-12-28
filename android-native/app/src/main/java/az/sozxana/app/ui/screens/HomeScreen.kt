@@ -243,7 +243,7 @@ fun HomeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "✦  AZƏRBAYCAN · SKANDİNAV",
+                                text = "✦  AZƏRBAYCAN KROSSVORDU",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.6.sp,
@@ -339,7 +339,7 @@ fun HomeScreen(
             ) {
                 GlassStatTile(Icons.Rounded.LocalFireDepartment, c.streakText, "${snap.profile.currentStreak} gün", "Seriya", Modifier.weight(1f))
                 GlassStatTile(Icons.Rounded.Star, Color(0xFFFFC857), "$totalStars", "Ulduz", Modifier.weight(1f))
-                GlassStatTile(Icons.Rounded.CheckCircle, c.success, "$completedCount/${uiState.builtInPuzzles.size}", "Bitmiş", Modifier.weight(1f))
+                GlassStatTile(Icons.Rounded.CheckCircle, c.success, "$completedCount", "Bitmiş", Modifier.weight(1f))
             }
         }
 
@@ -426,7 +426,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlassModeCard(Icons.Rounded.GridView, "Səviyyələr", "${uiState.builtInPuzzles.size} səviyyə", onOpenLevels, Modifier.weight(1f))
+                    GlassModeCard(Icons.Rounded.GridView, "Səviyyələr", "Mərhələli oyun", onOpenLevels, Modifier.weight(1f))
                     GlassModeCard(Icons.AutoMirrored.Rounded.MenuBook, "Kateqoriyalar", "20 mövzu", onOpenCategories, Modifier.weight(1f))
                 }
                 Row(
@@ -462,8 +462,8 @@ fun HomeScreen(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Konstruktor və Sual bazası", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                        Text("${uiState.questions.size} sual • Şablon axtarışı (B_K_)", fontSize = 11.5.sp, color = c.textSecondary)
+                        Text("Krossvord Konstruktoru", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
+                        Text("Öz krossvordunu yarat və oyna", fontSize = 11.5.sp, color = c.textSecondary)
                     }
                     Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.accentCyan, modifier = Modifier.size(18.dp))
                 }

@@ -42,12 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import az.sozxana.app.domain.model.KeyboardLayoutStyle
 import az.sozxana.app.domain.model.ThemePreference
 import az.sozxana.app.ui.components.GlassPanel
+import az.sozxana.app.ui.components.HapticManager
 import az.sozxana.app.ui.theme.SoxzanaTheme
 import az.sozxana.app.viewmodel.AppUiState
 import az.sozxana.app.viewmodel.AppViewModel
@@ -60,6 +63,8 @@ fun SettingsScreen(
     onResetDone: () -> Unit
 ) {
     val c = SoxzanaTheme.colors
+    val context = LocalContext.current
+    val view = LocalView.current
     val s = uiState.snapshot.settings
     var showResetConfirm by remember { mutableStateOf(false) }
 
@@ -119,6 +124,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     SettingSwitch("Vibrasiya", "Klaviatura basışlarında yüngül titrəmə", s.haptics) { v ->
                         appViewModel.updateSettings { it.copy(haptics = v) }
+                        if (v) HapticManager.toggleConfirm(context, view, true)
                     }
                     HorizontalDivider(color = c.borderSubtle)
                     SettingSwitch("Avtomatik növbəti söz", "Söz dolduqda növbəti boş sözə keç", s.autoAdvance) { v ->
