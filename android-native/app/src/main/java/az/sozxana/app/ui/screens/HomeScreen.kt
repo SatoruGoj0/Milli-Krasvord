@@ -85,17 +85,17 @@ fun HomeScreen(
 
     val activeSession = snap.lastActivePuzzleId
         ?.let { snap.sessions[it] }
-        ?.takeIf { !it.isCompleted }
-        ?: snap.sessions.values.firstOrNull { !it.isCompleted }
+        ?.takeIf { !it.isCompleted && uiState.isPuzzleIdUnlocked(it.puzzleId) }
+        ?: snap.sessions.values.firstOrNull { !it.isCompleted && uiState.isPuzzleIdUnlocked(it.puzzleId) }
 
     val activePuzzle = activeSession?.let { sess -> allPuzzles.firstOrNull { it.id == sess.puzzleId } }
-    val activeProgress = if (activePuzzle != null && activeSession != null) {
+    val activeProgress = if (activePuzzle != null) {
         CrosswordEngine.calculateProgress(activePuzzle, activeSession)
     } else null
 
-    val nextUnsolved = allPuzzles.firstOrNull { it.id !in snap.completions } ?: allPuzzles.firstOrNull()
+    val nextUnsolved = uiState.currentFrontierLevel()
     val totalStars = snap.completions.values.sumOf { it.stars }
-    val completedCount = snap.completions.size
+    val completedCount = uiState.builtInPuzzles.count { it.id in snap.completions }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -309,7 +309,7 @@ fun HomeScreen(
 
                     NeonGradientButton(
                         onClick = {
-                            if (activePuzzle != null && activeSession != null) {
+                            if (activePuzzle != null) {
                                 onPlay(activePuzzle.id, activeSession.mode)
                             } else if (nextUnsolved != null) {
                                 onPlay(nextUnsolved.id, GameMode.CLASSIC)
@@ -339,7 +339,7 @@ fun HomeScreen(
             ) {
                 GlassStatTile(Icons.Rounded.LocalFireDepartment, c.streakText, "${snap.profile.currentStreak} gün", "Seriya", Modifier.weight(1f))
                 GlassStatTile(Icons.Rounded.Star, Color(0xFFFFC857), "$totalStars", "Ulduz", Modifier.weight(1f))
-                GlassStatTile(Icons.Rounded.CheckCircle, c.success, "$completedCount/${allPuzzles.size}", "Bitmiş", Modifier.weight(1f))
+                GlassStatTile(Icons.Rounded.CheckCircle, c.success, "$completedCount/${uiState.builtInPuzzles.size}", "Bitmiş", Modifier.weight(1f))
             }
         }
 
@@ -426,7 +426,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlassModeCard(Icons.Rounded.GridView, "Səviyyələr", "${allPuzzles.size} krossvord", onOpenLevels, Modifier.weight(1f))
+                    GlassModeCard(Icons.Rounded.GridView, "Səviyyələr", "${uiState.builtInPuzzles.size} səviyyə", onOpenLevels, Modifier.weight(1f))
                     GlassModeCard(Icons.AutoMirrored.Rounded.MenuBook, "Kateqoriyalar", "20 mövzu", onOpenCategories, Modifier.weight(1f))
                 }
                 Row(

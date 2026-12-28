@@ -121,6 +121,7 @@ private fun SoxzanaRootNav(appViewModel: AppViewModel) {
     val showBottomBar = currentRoute in MAIN_TABS.map { it.route }
 
     fun navigatePlay(puzzleId: String, mode: GameMode) {
+        if (mode != GameMode.DAILY && !uiState.isPuzzleIdUnlocked(puzzleId)) return
         navController.navigate("play/$puzzleId/${mode.name}")
     }
 

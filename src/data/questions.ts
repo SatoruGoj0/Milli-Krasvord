@@ -6,6 +6,7 @@ import { RAW_QUESTIONS_WORLD } from "./questionsWorld";
 import { RAW_QUESTIONS_NATURE } from "./questionsNature";
 import { RAW_QUESTIONS_LANGUAGE } from "./questionsLanguage";
 import { RAW_QUESTIONS_EXTRA } from "./questionsExtra";
+import { RAW_QUESTIONS_EXPANSION } from "./questionsExpansion";
 
 function deduplicateAndFilter(all: QuestionItem[]): QuestionItem[] {
   const seen = new Set<string>();
@@ -27,6 +28,7 @@ const rawAll: RawQuestion[] = [
   ...RAW_QUESTIONS_NATURE,
   ...RAW_QUESTIONS_LANGUAGE,
   ...RAW_QUESTIONS_EXTRA,
+  ...RAW_QUESTIONS_EXPANSION,
 ];
 
 // Clean up any placeholder "remove" rows before exporting

@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import az.sozxana.app.domain.engine.CrosswordEngine
 import az.sozxana.app.domain.engine.Directions
+import az.sozxana.app.domain.engine.LevelProgression
 import az.sozxana.app.domain.engine.ScoringEngine
 import az.sozxana.app.domain.locale.AzLocale
 import az.sozxana.app.domain.model.GameMode
@@ -125,6 +126,20 @@ fun PlayScreen(
     val resolvedPuzzle = remember(puzzleId, mode, appState.loaded, appState.allPuzzles) {
         if (mode == GameMode.DAILY) appViewModel.getDailyPuzzle()
         else appViewModel.getPuzzleById(puzzleId) ?: appState.allPuzzles.firstOrNull()
+    }
+
+    val isLocked = appState.loaded && mode != GameMode.DAILY &&
+        resolvedPuzzle != null && !appState.isPuzzleUnlocked(resolvedPuzzle)
+
+    LaunchedEffect(isLocked) {
+        if (isLocked) onBack()
+    }
+
+    if (isLocked) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Bu səviyyə hələ açıq deyil.", color = c.textSecondary)
+        }
+        return
     }
 
     LaunchedEffect(resolvedPuzzle?.id, mode) {
@@ -341,6 +356,8 @@ fun PlayScreen(
                 selectedCell = gs.selectedCell,
                 selectedWordId = gs.selectedWordId,
                 showMistakes = settings.showMistakes,
+                completedWordIds = progress.completedWordIds,
+                animationsEnabled = settings.animations,
                 onSelectAnswerCell = playViewModel::onSelectCell,
                 onSelectClue = playViewModel::onSelectClue,
                 modifier = Modifier
@@ -730,16 +747,23 @@ fun PlayScreen(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
+                    val nextSeq = LevelProgression.nextSequentialBuiltIn(puzzle, appState.builtInPuzzles)
                     NeonGradientButton(
                         onClick = {
-                            val list = appState.allPuzzles
-                            val idx = list.indexOfFirst { it.id == puzzle.id }
-                            val next = list.getOrNull(idx + 1) ?: list.firstOrNull()
-                            if (next != null) onNavigateNextLevel(next.id)
+                            if (nextSeq != null) {
+                                onNavigateNextLevel(nextSeq.id)
+                            } else {
+                                onOpenHome()
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Növbəti səviyyə", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 15.sp)
+                        Text(
+                            text = if (nextSeq != null) "Növbəti səviyyə (${nextSeq.levelNumber})" else "Ana səhifəyə qayıt",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 15.sp
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))

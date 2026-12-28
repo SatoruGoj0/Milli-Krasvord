@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import az.sozxana.app.data.AchievementsCatalog
 import az.sozxana.app.data.AssetLoader
 import az.sozxana.app.data.LocalStorage
+import az.sozxana.app.domain.engine.LevelProgression
 import az.sozxana.app.domain.engine.ScoringEngine
 import az.sozxana.app.domain.generator.CrosswordGenerator
 import az.sozxana.app.domain.generator.GeneratorResult
@@ -41,6 +42,20 @@ data class AppUiState(
 ) {
     val allPuzzles: List<CrosswordPuzzle>
         get() = builtInPuzzles + snapshot.customPuzzles
+
+    fun isPuzzleUnlocked(puzzle: CrosswordPuzzle): Boolean =
+        LevelProgression.isPuzzleUnlocked(puzzle, builtInPuzzles, snapshot.completions)
+
+    fun isPuzzleIdUnlocked(puzzleId: String): Boolean {
+        val puzzle = allPuzzles.firstOrNull { it.id == puzzleId } ?: return false
+        return isPuzzleUnlocked(puzzle)
+    }
+
+    fun currentFrontierLevel(): CrosswordPuzzle? =
+        LevelProgression.nextPlayableBuiltIn(builtInPuzzles, snapshot.completions)
+
+    fun unlockedBuiltInCount(): Int =
+        LevelProgression.unlockedBuiltInCount(builtInPuzzles, snapshot.completions)
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -79,7 +94,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (list.isEmpty()) return null
         val idx = (AzLocale.fnvHash("sozxana_daily_$bakuDate") % list.size.toLong()).toInt()
         val base = list[idx]
-        return base.copy(title = "Günün krossvordu ($bakuDate)")
+        return base.copy(
+            id = "daily_$bakuDate",
+            levelNumber = null,
+            title = "Günün krossvordu ($bakuDate)"
+        )
     }
 
     fun updateSettings(transform: (UserSettings) -> UserSettings) {

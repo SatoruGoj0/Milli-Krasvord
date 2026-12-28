@@ -26,6 +26,8 @@ export interface GeneratorOptions {
   template?: PuzzleTemplate;
   maxBacktracks?: number;
   timeBudgetMs?: number;
+  wordUsageCounts?: ReadonlyMap<string, number>;
+  excludedAnswers?: ReadonlySet<string>;
 }
 
 export interface GeneratorResult {
@@ -66,8 +68,11 @@ export function generateCrossword(options: GeneratorOptions): GeneratorResult {
   // Build vocabulary index by length
   const byLength = new Map<number, QuestionItem[]>();
   const preferredSet = new Set(options.preferredCategoryIds ?? []);
+  const excludedSet = options.excludedAnswers;
+  const usageCounts = options.wordUsageCounts;
 
   for (const q of options.questions) {
+    if (excludedSet?.has(q.normalizedAnswer)) continue;
     const list = byLength.get(q.length) ?? [];
     list.push(q);
     byLength.set(q.length, list);
@@ -78,14 +83,23 @@ export function generateCrossword(options: GeneratorOptions): GeneratorResult {
   const orderedByLength = new Map<number, QuestionItem[]>();
 
   for (const [len, items] of byLength.entries()) {
-    // Sort deterministically: shuffle first, then bubble preferred categories toward front
+    // Sort deterministically: shuffle first, then prioritize preferred categories and least-used words
     const shuffled = shuffleWithRng(items, rng);
     if (preferredSet.size > 0) {
       shuffled.sort((a, b) => {
         const pa = preferredSet.has(a.categoryId) ? 0 : 1;
         const pb = preferredSet.has(b.categoryId) ? 0 : 1;
-        return pa - pb;
+        if (pa !== pb) return pa - pb;
+        if (usageCounts) {
+          return (usageCounts.get(a.normalizedAnswer) ?? 0) - (usageCounts.get(b.normalizedAnswer) ?? 0);
+        }
+        return 0;
       });
+    } else if (usageCounts) {
+      shuffled.sort(
+        (a, b) =>
+          (usageCounts.get(a.normalizedAnswer) ?? 0) - (usageCounts.get(b.normalizedAnswer) ?? 0)
+      );
     }
     orderedByLength.set(len, shuffled);
 

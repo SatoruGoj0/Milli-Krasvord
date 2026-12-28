@@ -1,23 +1,27 @@
 # PROJECT_STATUS.md — SözXana
 
 ## Cari mərhələ
-- **100% Nativ Android (Kotlin + Jetpack Compose)** `v2.1.0-neon-native` hazır, yığılıb və GitHub-a (`SatoruGoj0/Milli-Krasvord`) göndərilib.
+- **100% Nativ Android (Kotlin + Jetpack Compose)** `v2.2.0-neon-native` (`versionCode = 4`) — 200 unikal səviyyə, ardıcıl kilidləmə, hamar animasiyalar və böyüdülmüş oxunaqlı açar sözlər hazırdır.
 
 ## Tamamlanmış mərhələlər
 - GitHub repozitoriyası: `https://github.com/SatoruGoj0/Milli-Krasvord` (`main` budağı)
-- **Aurora Light & Neon Glass Dark** tam dizayn yenilənməsi (bütün ekranlarda):
-  - Ambient radial glow `AuroraBackdrop`, `GlassPanel`, `NeonGradientButton`, `NeonProgressBar`
-  - Canlı `NeonOrbitalMedallion` (fırlanan neon halqalar + almaz kompas emblemi)
-  - Neon Diamond Crest loqosu və yeni Android launcher ikonları (`scripts/generate-neon-icons.ps1`)
-  - 1 toxunuşla **Neon Glass Dark ↔ Aurora Light** tema keçidi (Ana səhifə və Oyun başlığında)
-  - Yenilənmiş `CrosswordBoard` (yumru parlaq xanalar, parlayan mavi aktiv xana çərçivəsi, düz/əyilmiş 12 ox növü, qoşa sual xanaları, zoom/pan/double-tap)
-  - `Suallar` (`↔ Üfüqi` / `↕ Şaquli`) interaktiv alt vərəqi (`ModalBottomSheet`)
-  - Yenilənmiş 32-hərfli Azərbaycan klaviaturası (`W` yoxdur, üzən önizləmə balonu, hardware vibrasiya, sürətlənən uzunbasışla silmə)
-- Tam nativ Kotlin domen qatı (1,171 təsdiqlənmiş sual, 35 təsdiqlənmiş səviyyə, CSP generator, validator, atomik lokal yaddaş, pulqabı, 8 nailiyyət)
+- **GitHub Actions CI/CD** (`.github/workflows/android-release.yml`): unit testlər + imzalanmış Release APK + avtomatik GitHub Release dərc etmə
+- **200 unikal təsdiqlənmiş səviyyə** (`lvl_001`..`lvl_200`):
+  - **1,923** unikal təsdiqlənmiş Azərbaycan sual-cavab cütü (20 kateqoriya, `W` yoxdur)
+  - 21 fərqli skanvord şablonu (7×7..20×20)
+  - Ardıcıl səviyyələrdə **0 təkrarlanan söz**, bütün 200 səviyyə üzrə maksimum cütlük kəsişməsi: **3**, **0 xəbərdarlıq**
+  - Səviyyə bölgüsü: Başlanğıc (40), Asan (45), Orta (45), Çətin (30), Ekspert (22), Usta (18)
+- **Ardıcıl səviyyə açılması (`LevelProgression`)**:
+  - Yalnız Səviyyə 1 açıq başlayır; Səviyyə `N` yalnız Səviyyə `N - 1` tamamlandıqdan sonra açılır
+  - Gündəlik (`daily_YYYY-MM-DD`) və konstruktor krossvordları kampaniya kilidini pozmur
+  - `LevelsScreen`-də kilidli kartlar, cari səviyyə qısa keçid kartı və kilid xəbərdarlığı
+- **Hamar animasiyalar və oxunaqlı açar sözlər (`CrosswordBoard`)**:
+  - Spring əsaslı xanalararası kursor sürüşməsi və söz vurğusu keçidi
+  - Hərf yazarkən pop-in, silərkən fade-out və söz tamamlandıqda dalğa effekti
+  - Sabit piksel limitləri qaldırılıb, yüksək kontrastlı auto-fit açar söz mətni
+- **Aurora Light & Neon Glass Dark** tam dizayn yenilənməsi (bütün ekranlarda + 1 toxunuşla tema keçidi)
 
-## Nəticələr və fayllar
-- Nativ Kotlin APK: `android-native\app\build\outputs\apk\debug\app-debug.apk` (`19,335,522` bayt ≈ **18.4 MB**)
-- `versionCode = 3`, `versionName = "2.1.0-neon-native"`, `applicationId = "az.sozxana.app"`
-- `gradlew.bat testDebugUnitTest assembleDebug` (native ARM64 OpenJDK 21.0.13.1): **BUILD SUCCESSFUL in 1m 39s**
-- Sual bazası: **1,171** unikal Azərbaycan sual-cavab cütü (20 kateqoriya)
-- Səviyyələr: **35** unikal təsdiqlənmiş krossvord (7×7..20×20)
+## Versiya və yığım
+- `versionCode = 4`, `versionName = "2.2.0-neon-native"`, `applicationId = "az.sozxana.app"`
+- Sual bazası: **1,923** unikal sual (20 kateqoriya)
+- Səviyyələr: **200** unikal təsdiqlənmiş krossvord (7×7..20×20)
